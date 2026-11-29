@@ -24,9 +24,11 @@ SP = 500.0
 STRATS = ("a_none", "b_delete", "b_delete_oracle", "c_interp",
           "c_interp_oracle", "d_causal", "d_causal_noSP", "e_offline_LT")
 
+# Fixed by an exploratory dev-set sweep (REPORT.md section 5.2).
+BASE = dict(K=11, TAU_PREV=0.08, TAU_WIDE=0.30, KMAX=5)
 # Frozen after the development-set tuning (see tune()); the held-out run
 # uses exactly these values.
-FROZEN = dict(K=11, TAU_MIN=0.10, MAD_K=5.0)
+FROZEN = dict(BASE, LOOK=5, TAU_MATCH_MIN=0.04, TAU_MIN=0.15, MAD_K=3.0)
 
 
 def win(x):
@@ -100,11 +102,11 @@ TUNE_N = 70
 
 
 def tune(out):
-    grid = list(itertools.product((7, 11, 15), (0.06, 0.08, 0.10, 0.12,
-                                               0.15), (3.0, 4.0, 5.0, 6.0)))
+    grid = list(itertools.product((2, 5, 7), (0.02, 0.03, 0.04, 0.06),
+                                  (0.10, 0.12, 0.15), (3.0, 4.0, 5.0)))
     jobs = []
-    for gi, (K, tm, mk) in enumerate(grid):
-        pk = dict(K=K, TAU_MIN=tm, MAD_K=mk)
+    for gi, (look, tmm, tm, mk) in enumerate(grid):
+        pk = dict(BASE, LOOK=look, TAU_MATCH_MIN=tmm, TAU_MIN=tm, MAD_K=mk)
         for rate in TUNE_RATES:
             for k in range(TUNE_N):
                 # same seeds for every grid point (paired comparison)
@@ -113,7 +115,7 @@ def tune(out):
     res = pmap(trial, jobs)
     per = len(TUNE_RATES) * TUNE_N
     rows = []
-    for gi, (K, tm, mk) in enumerate(grid):
+    for gi, (look, tmm, tm, mk) in enumerate(grid):
         rs = res[gi * per:(gi + 1) * per]
         by = {}
         for j, r in enumerate(rs):
@@ -121,8 +123,8 @@ def tune(out):
         rmse = [err_stats(by[rt], "d_causal")[1] for rt in TUNE_RATES]
         fp = sum(r["fp"] for r in by[0])
         tn = sum(r["tn"] for r in by[0])
-        rows.append((float(np.mean(rmse)), K, tm, mk, rmse,
-                     100.0 * fp / max(1, fp + tn)))
+        rows.append((float(np.mean(rmse)), look, tmm, tm, mk, rmse,
+                     1000.0 * fp / max(1, fp + tn)))
     rows.sort(key=lambda z: z[0])
     out("### Development-set tuning of the causal detector "
         f"({len(grid)} configs x {len(TUNE_RATES)} rates x {TUNE_N} "
@@ -130,21 +132,24 @@ def tune(out):
         "alpha_clean) over rates)")
     tab = []
     for z in rows[:10] + rows[-3:]:
-        tab.append([z[1], z[2], z[3], f"{z[0]:.4f}"] +
-                   [f"{v:.3f}" for v in z[4]] + [f"{z[5]:.3f}"])
-    for line in fmt_table(["K", "TAU_MIN", "MAD_K", "mean RMSE"] +
+        tab.append([z[1], z[2], z[3], z[4], f"{z[0]:.4f}"] +
+                   [f"{v:.3f}" for v in z[5]] + [f"{z[6]:.2f}"])
+    for line in fmt_table(["LOOK", "TAU_MATCH_MIN", "TAU_MIN", "MAD_K",
+                           "mean RMSE"] +
                           [f"RMSE {r}%" for r in TUNE_RATES] +
-                          ["FA % clean"], tab):
+                          ["FA/1000 clean"], tab):
         out(line)
     best = rows[0]
-    out(f"best: K={best[1]} TAU_MIN={best[2]} MAD_K={best[3]}")
+    out(f"best: LOOK={best[1]} TAU_MATCH_MIN={best[2]} TAU_MIN={best[3]} "
+        f"MAD_K={best[4]} (fixed: {BASE})")
     os.makedirs(RESULTS, exist_ok=True)
     with open(os.path.join(RESULTS, "artifacts_tuning.json"), "w") as f:
-        json.dump([dict(K=z[1], TAU_MIN=z[2], MAD_K=z[3], mean_rmse=z[0],
-                        rmse_by_rate=z[4], fa_pct_clean=z[5])
-                   for z in rows], f, indent=1)
+        json.dump([dict(LOOK=z[1], TAU_MATCH_MIN=z[2], TAU_MIN=z[3],
+                        MAD_K=z[4], mean_rmse=z[0], rmse_by_rate=z[5],
+                        fa_per_1000_clean=z[6]) for z in rows], f, indent=1)
     out("")
-    return dict(K=best[1], TAU_MIN=best[2], MAD_K=best[3])
+    return dict(BASE, LOOK=best[1], TAU_MATCH_MIN=best[2], TAU_MIN=best[3],
+                MAD_K=best[4])
 
 
 # ----------------------------------------------------------- gate (dev)
@@ -185,9 +190,14 @@ def gate_study(out, pk, split, seed0, n_per_rate, label):
     return res
 
 
+RUN_BINS = (0, 1, 2, 3, 4, 5, 7, 10, 1000)
+
+
 def choose_gate(out, res):
-    """Largest threshold T (from the bin edges) such that every bin below
-    T satisfies the pre-registered limits."""
+    """ART: largest bin edge T such that every measured-art% bin below T
+    meets the pre-registered limits. RUN: among windows with art% < T,
+    largest run edge R such that every run bin below R meets the limits;
+    the gate shows alpha1 only if run <= R - 1."""
     best = 0
     for lo, hi in zip(ART_BINS[:-1], ART_BINS[1:]):
         sel = [r for r in res if lo <= r["art_pct"] < hi]
@@ -198,8 +208,26 @@ def choose_gate(out, res):
     out(f"gate rule chosen on dev: show alpha1 only if measured artifact "
         f"% < {best} (pre-registered limits: RMSE <= {GATE_RMSE_MAX}, "
         f"|bias| <= {GATE_BIAS_MAX} per bin, >= 30 windows per bin)")
+    ok = [r for r in res if r["art_pct"] < best]
+    tab = []
+    run_best = None
+    for lo, hi in zip(RUN_BINS[:-1], RUN_BINS[1:]):
+        sel = [r for r in ok if lo <= r["run"] < hi]
+        b, rm, n = err_stats(sel, "d_causal")
+        tab.append([f"[{lo},{hi})", n, f"{b:+.4f}", f"{rm:.4f}"])
+        if run_best is None and n >= 30 and (rm > GATE_RMSE_MAX or
+                                             abs(b) > GATE_BIAS_MAX):
+            run_best = lo - 1
+    out(f"### Error vs max run of flagged beats, windows with art % < "
+        f"{best} (dev)")
+    for line in fmt_table(["max run", "windows", "bias", "RMSE"], tab):
+        out(line)
+    if run_best is None:
+        run_best = RUN_BINS[-2] - 1
+    out(f"run rule chosen on dev: show alpha1 only if the longest run of "
+        f"flagged beats <= {run_best} (bins with < 30 windows not used)")
     out("")
-    return best
+    return best, run_best
 
 
 # ---------------------------------------------------------- held-out eval
@@ -268,7 +296,7 @@ def heldout(out, pk, gate_pct):
         sel = res[RATES.index(rate) * HELD_N:(RATES.index(rate) + 1) *
                   HELD_N]
         shown = [r for r in sel if r["art_pct"] < gate_pct
-                 and r["run"] <= D.Gate.RUN_MAX]
+                 and r["run"] <= D.Gate.RUN_MAX and r["n"] >= D.Gate.N_MIN]
         b, rm, n = err_stats(shown, "d_causal")
         b2, rm2, _ = err_stats(shown, "d_causal", "design")
         tab.append([f"{rate}%", f"{100.0 * len(shown) / len(sel):.1f}",
@@ -446,11 +474,11 @@ def main(do_tune=True):
             out(f"NOTE: best dev config {best} differs from FROZEN "
                 f"{FROZEN}; update FROZEN and dfa_ref.Params before the "
                 "held-out run.")
-    res = gate_study(out, FROZEN, "dev", 600000, 60, "dev set")
-    g = choose_gate(out, res)
-    if g != D.Gate.ART_MAX_PCT:
-        out(f"NOTE: chosen gate {g} differs from dfa_ref.Gate.ART_MAX_PCT "
-            f"{D.Gate.ART_MAX_PCT}")
+    res = gate_study(out, FROZEN, "dev", 600000, 100, "dev set")
+    g, rmax = choose_gate(out, res)
+    if g != D.Gate.ART_MAX_PCT or rmax != D.Gate.RUN_MAX:
+        out(f"NOTE: chosen gate ({g}, {rmax}) differs from dfa_ref.Gate "
+            f"({D.Gate.ART_MAX_PCT}, {D.Gate.RUN_MAX})")
     heldout(out, FROZEN, D.Gate.ART_MAX_PCT)
     gate_study(out, FROZEN, "held", 950000, 60, "held-out set, check only")
     collapse(out)

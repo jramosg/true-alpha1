@@ -199,7 +199,7 @@ def sp_detrend_dense(z, lam=500.0):
 
 # ------------------------------------------------ causal corrector (SPEC)
 # Flags of corrected beats (also stored per raw beat in Corrector.raw_flags)
-F_OK, F_MISSED, F_EXTRA, F_ECTOPIC, F_OUTLIER = 0, 1, 2, 3, 4
+F_OK, F_MISSED, F_EXTRA, F_ECTOPIC, F_OUTLIER, F_DROPPED = 0, 1, 2, 3, 4, 5
 
 
 class Params:
@@ -208,15 +208,19 @@ class Params:
 
     def __init__(self, **kw):
         self.K = 11              # reference window (last corrected beats)
-        self.TAU_MIN = 0.10      # minimum relative tolerance
+        self.TAU_MIN = 0.15      # minimum relative tolerance
         self.TAU_MAX = 0.30      # maximum relative tolerance
-        self.MAD_K = 5.0         # tolerance = MAD_K * MAD/median
+        self.MAD_K = 3.0         # tolerance = MAD_K * MAD/median
         self.RR_MIN = 240.0      # ms, hard physiological limits
         self.RR_MAX = 2000.0
-        self.KMAX = 3            # max beats merged in one missed interval
+        self.KMAX = 5            # max beats merged in one missed interval
+        self.LOOK = 5            # lookahead (beats) for sum matching
+        self.TAU_MATCH_MIN = 0.04  # tolerance floor for sum matching
         self.RESEED_N = 6        # consecutive outliers -> reseed reference
         self.SEED_N = 3          # beats needed before median is trusted
         self.TAU_SEED = 0.25     # tolerance while seeding (< K beats)
+        self.TAU_PREV = 0.08     # trend path: |r - prev| <= TAU_PREV*prev
+        self.TAU_WIDE = 0.30     # ... and |r - m| <= TAU_WIDE*m
         for k, v in kw.items():
             if not hasattr(self, k):
                 raise KeyError(k)
@@ -230,7 +234,8 @@ def _median(v):
 
 
 class Corrector:
-    """Causal artifact detector + time-preserving corrector, lookahead 2.
+    """Causal artifact detector + time-preserving corrector (lookahead
+    LOOK beats; SPEC.md section 3).
 
     feed(rr) consumes one raw RR (ms) and returns a list of corrected beats
     [(value_ms, flag), ...] released by that call (possibly empty).
@@ -245,6 +250,7 @@ class Corrector:
         self.ref = []            # last K corrected reference values
         self.pend = []           # pending raw beats (value, raw_index)
         self.n_out_run = 0       # consecutive outlier classifications
+        self.prev = None         # last beat accepted as normal
         self.raw_flags = []
         self.n_raw = 0
 
@@ -253,20 +259,20 @@ class Corrector:
         if len(self.ref) > self.p.K:
             self.ref.pop(0)
 
-    def _tol(self, m):
+    def _tol(self, m, floor=None):
         p = self.p
         if len(self.ref) < p.K:
             return p.TAU_SEED
         mad = _median([abs(v - m) for v in self.ref])
         t = p.MAD_K * mad / m
-        return min(max(t, p.TAU_MIN), p.TAU_MAX)
+        return min(max(t, p.TAU_MIN if floor is None else floor), p.TAU_MAX)
 
     def feed(self, rr):
         self.pend.append((float(rr), self.n_raw))
         self.raw_flags.append(F_OK)
         self.n_raw += 1
         out = []
-        while len(self.pend) >= 3:
+        while len(self.pend) >= self.p.LOOK + 1:
             out.extend(self._step(final=False))
         return out
 
@@ -291,48 +297,51 @@ class Corrector:
     def _step(self, final):
         p = self.p
         r0 = self.pend[0][0]
-        r1 = self.pend[1][0] if len(self.pend) > 1 else None
-        r2 = self.pend[2][0] if len(self.pend) > 2 else None
         if len(self.ref) < p.SEED_N:
-            # seeding: accept physiological beats unconditionally
-            if p.RR_MIN <= r0 <= p.RR_MAX:
+            # seeding: accept r0 when r0..r_{SEED_N-1} (as available) are
+            # physiological and within TAU_SEED of their median
+            grp = [v for v, _ in self.pend[:p.SEED_N]]
+            gm = _median(grp)
+            if all(p.RR_MIN <= v <= p.RR_MAX and
+                   abs(v - gm) <= p.TAU_SEED * gm for v in grp):
+                self.prev = r0
+                self.n_out_run = 0
                 return self._emit(1, [r0], F_OK, True)
             return self._outlier(r0, None)
         m = _median(self.ref)
         t = self._tol(m)
         lo, hi = m * (1.0 - t), m * (1.0 + t)
-        if lo <= r0 <= hi and p.RR_MIN <= r0 <= p.RR_MAX:
+        tm = self._tol(m, p.TAU_MATCH_MIN)
+        mlo, mhi = m * (1.0 - tm), m * (1.0 + tm)
+        ok = lo <= r0 <= hi
+        if not ok and p.TAU_PREV > 0 and self.prev is not None:
+            ok = (abs(r0 - self.prev) <= p.TAU_PREV * self.prev and
+                  abs(r0 - m) <= p.TAU_WIDE * m)
+        if ok and p.RR_MIN <= r0 <= p.RR_MAX:
             self.n_out_run = 0
+            self.prev = r0
             return self._emit(1, [r0], F_OK, True)
-        if r0 > hi:
-            k = int(math.floor(r0 / m + 0.5))
-            if 2 <= k <= p.KMAX:
-                v = r0 / k
-                if lo <= v <= hi:
-                    self.n_out_run = 0
-                    return self._emit(1, [v] * k, F_MISSED, True)
-            if r1 is not None and r1 < lo:
-                v = 0.5 * (r0 + r1)
-                if lo <= v <= hi:
-                    self.n_out_run = 0
-                    return self._emit(2, [v, v], F_ECTOPIC, True)
-            return self._outlier(r0, m)
-        # r0 < lo (short) or outside hard limits
-        if r1 is not None:
-            s = r0 + r1
-            if lo <= s <= hi:
+        # sum matching: the shortest run r0..rj (j <= LOOK) whose sum is
+        # close to an integer number k of reference beats is replaced by k
+        # equal beats (time preserving).
+        acc = 0.0
+        for j in range(min(len(self.pend), p.LOOK + 1)):
+            acc += self.pend[j][0]
+            k = int(math.floor(acc / m + 0.5))
+            if k < 1 or k > p.KMAX or (j == 0 and k < 2):
+                continue
+            v = acc / k
+            if mlo <= v <= mhi:
+                if j == 0:
+                    f = F_MISSED
+                elif k < j + 1:
+                    f = F_EXTRA
+                elif k == j + 1:
+                    f = F_ECTOPIC
+                else:
+                    f = F_MISSED
                 self.n_out_run = 0
-                return self._emit(2, [s], F_EXTRA, True)
-            if r1 > hi:
-                v = 0.5 * s
-                if lo <= v <= hi:
-                    self.n_out_run = 0
-                    return self._emit(2, [v, v], F_ECTOPIC, True)
-            if r2 is not None:
-                s2 = s + r2
-                if lo <= s2 <= hi:
-                    self.n_out_run = 0
-                    return self._emit(3, [s2], F_EXTRA, True)
+                return self._emit(j + 1, [v] * k, f, True)
         return self._outlier(r0, m)
 
     def _outlier(self, r0, m):
@@ -342,10 +351,8 @@ class Corrector:
         if self.n_out_run >= self.p.RESEED_N:
             self.ref = []
             self.n_out_run = 0
-        if m is None:
-            self._flag_raw(1, F_OUTLIER)
-            del self.pend[:1]
-            return []
+        if m is None:          # no reference: keep value, flag it
+            return self._emit(1, [r0], F_OUTLIER, False)
         return self._emit(1, [m], F_OUTLIER, False)
 
 
@@ -366,8 +373,8 @@ class Gate:
     """Gating constants (SPEC.md section 5)."""
     W_MS = 120000.0       # analysis window (ms of corrected RR)
     N_MIN = 100           # minimum beats in window
-    ART_MAX_PCT = 5.0     # maximum flagged corrected beats in window (%)
-    RUN_MAX = 6           # maximum run of consecutive flagged beats
+    ART_MAX_PCT = 3.0     # show only if flagged corrected beats < 3 %
+    RUN_MAX = 9           # show only if longest flagged run <= 9
     CAP = 480             # ring capacity (beats)
 
 
@@ -383,9 +390,13 @@ class Pipeline:
         self.both_ends = both_ends
         self.sp_lambda = sp_lambda
         self.corr = Corrector(self.p)
+        self.raw_flags = []      # all raw beats since construction
         self.mark_gap()
 
     def mark_gap(self):
+        for _, idx in self.corr.pend:
+            self.corr.raw_flags[idx] = F_DROPPED
+        self.raw_flags.extend(self.corr.raw_flags)
         self.corr.reset()
         self.vals = []           # corrected beats since reset (ring CAP)
         self.flags = []
@@ -402,6 +413,9 @@ class Pipeline:
 
     def add_beat(self, rr):
         self._append(self.corr.feed(rr))
+
+    def all_raw_flags(self):
+        return self.raw_flags + self.corr.raw_flags
 
     def window(self):
         """Newest beats whose cumulative sum <= W_MS."""
@@ -427,7 +441,7 @@ class Pipeline:
             return None, "warmup", n, art
         if n < g.N_MIN:
             return None, "few_beats", n, art
-        if art > g.ART_MAX_PCT:
+        if art >= g.ART_MAX_PCT:
             return None, "artifacts", n, art
         if best > g.RUN_MAX:
             return None, "burst", n, art
