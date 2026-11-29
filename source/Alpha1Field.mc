@@ -221,7 +221,7 @@ class Alpha1Field extends WatchUi.DataField {
         }
         st.hrText = (hr > 0) ? hr.toString() : "--";
 
-        refreshPace(info.currentSpeed);
+        refreshPace(speedOf(info));
 
         var bat = _sensors.getBattery();
         st.batteryText = (bat >= 0) ? st.sBattery + " " + bat + "%" : "";
@@ -319,6 +319,17 @@ class Alpha1Field extends WatchUi.DataField {
     (:release)
     private function replayActive() as Boolean {
         return false;
+    }
+
+    (:debug)
+    private function speedOf(info as Activity.Info) as Float? {
+        var r = _replay;
+        return (r != null) ? r.speed() : info.currentSpeed;
+    }
+
+    (:release)
+    private function speedOf(info as Activity.Info) as Float? {
+        return info.currentSpeed;
     }
 
     (:debug)

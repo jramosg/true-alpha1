@@ -49,6 +49,8 @@ module Layouts {
     class Geom {
         public var l as Number = 0;  // result of band(): usable x range
         public var r as Number = 0;  // in slot coordinates
+        public var top as Number = 0;     // rows with at least half the
+        public var bottom as Number = 0;  // slot width visible: top..bottom
 
         private var _w as Number;
         private var _ox as Number = 0;
@@ -68,15 +70,37 @@ module Layouts {
             _cx = sw / 2;
             _cy = sh / 2;
             _rad = sw / 2 - 2;
-            var left = (flags & WatchUi.DataField.OBSCURE_LEFT) != 0;
-            var right = (flags & WatchUi.DataField.OBSCURE_RIGHT) != 0;
-            var top = (flags & WatchUi.DataField.OBSCURE_TOP) != 0;
-            var bottom = (flags & WatchUi.DataField.OBSCURE_BOTTOM) != 0;
-            _ox = (left && !right) ? 0 : ((right && !left) ? sw - w
-                                                           : (sw - w) / 2);
-            _oy = (top && !bottom) ? 0 : ((bottom && !top) ? sh - h
-                                                           : (sh - h) / 2);
-            band(0, h);
+            var atLeft = (flags & WatchUi.DataField.OBSCURE_LEFT) != 0;
+            var atRight = (flags & WatchUi.DataField.OBSCURE_RIGHT) != 0;
+            var atTop = (flags & WatchUi.DataField.OBSCURE_TOP) != 0;
+            var atBottom = (flags & WatchUi.DataField.OBSCURE_BOTTOM) != 0;
+            _ox = (atLeft && !atRight) ? 0
+                : ((atRight && !atLeft) ? sw - w : (sw - w) / 2);
+            _oy = (atTop && !atBottom) ? 0
+                : ((atBottom && !atTop) ? sh - h : (sh - h) / 2);
+            top = 0;
+            bottom = h;
+            if (_round) {
+                while (top < h / 2 && visible(top) < w / 2) {
+                    top += 2;
+                }
+                while (bottom > h / 2 && visible(bottom - 1) < w / 2) {
+                    bottom -= 2;
+                }
+            }
+            band(top, bottom);
+        }
+
+        // Width of the slot row y (slot coordinates) that the bezel leaves.
+        private function visible(y as Number) as Number {
+            var dy = (_oy + y - _cy).abs();
+            if (dy >= _rad) {
+                return 0;
+            }
+            var half = Math.sqrt(_rad * _rad - dy * dy).toNumber();
+            var xa = _cx - half - _ox;
+            var xb = _cx + half - _ox;
+            return ((xb > _w) ? _w : xb) - ((xa < 0) ? 0 : xa);
         }
 
         // Sets l and r to the x range of the slot that is visible over the
@@ -231,36 +255,39 @@ module Layouts {
     }
 
     function drawS(dc as Graphics.Dc, st as FieldState, g as Geom,
-                   light as Boolean, h as Number) as Void {
-        putAlphaStack(dc, st, g, light, 0, h, h >= 56);
+                   light as Boolean) as Void {
+        var h = g.bottom - g.top;
+        putAlphaStack(dc, st, g, light, g.top, h, h >= 56);
     }
 
     function drawM(dc as Graphics.Dc, st as FieldState, g as Geom,
-                   fg as Number, light as Boolean, w as Number, h as Number)
-            as Void {
+                   fg as Number, light as Boolean, w as Number) as Void {
+        var t = g.top;
+        var h = g.bottom - g.top;
         if (w >= h * 3 / 2) {
             // Wide: alpha1 | HR | pace side by side.
-            g.band(0, h);
+            g.band(t, t + h);
             var l = g.l;
             var uw = g.r - g.l;
             var aw = uw * 42 / 100;
             var cw = (uw - aw) / 2;
             var vh = h * 62 / 100;
-            putAlpha(dc, st, light, l + aw / 2, vh / 2, aw, vh * 94 / 100);
-            putZone(dc, st, light, l + aw / 2, vh + (h - vh) / 2, aw, h - vh);
-            putValue(dc, fg, light, l + aw + cw / 2, 0, cw, h, st.hrText,
+            putAlpha(dc, st, light, l + aw / 2, t + vh / 2, aw, vh * 94 / 100);
+            putZone(dc, st, light, l + aw / 2, t + vh + (h - vh) / 2, aw,
+                    h - vh);
+            putValue(dc, fg, light, l + aw + cw / 2, t, cw, h, st.hrText,
                      st.sUnitBpm);
-            putValue(dc, fg, light, l + aw + cw + cw / 2, 0, cw, h,
+            putValue(dc, fg, light, l + aw + cw + cw / 2, t, cw, h,
                      st.paceText, st.paceUnit);
         } else {
             // Tall: alpha1 on top, HR and pace side by side below.
             var th = h * 56 / 100;
-            putAlphaStack(dc, st, g, light, 0, th, true);
-            g.band(th, h);
+            putAlphaStack(dc, st, g, light, t, th, true);
+            g.band(t + th, t + h);
             var bw = (g.r - g.l) / 2;
-            putValue(dc, fg, light, g.l + bw / 2, th, bw, h - th, st.hrText,
+            putValue(dc, fg, light, g.l + bw / 2, t + th, bw, h - th, st.hrText,
                      st.sUnitBpm);
-            putValue(dc, fg, light, g.l + bw + bw / 2, th, bw, h - th,
+            putValue(dc, fg, light, g.l + bw + bw / 2, t + th, bw, h - th,
                      st.paceText, st.paceUnit);
         }
     }
@@ -335,13 +362,14 @@ module Layouts {
     }
 
     function drawL(dc as Graphics.Dc, st as FieldState, g as Geom,
-                   fg as Number, light as Boolean, h as Number) as Void {
+                   fg as Number, light as Boolean) as Void {
+        var h = g.bottom - g.top;
         // Tall slots get two text rows (HR | pace, then artifacts | battery),
         // short ones a single row.
         var tall = h >= 170;
-        var top = h * 3 / 100;
-        var ah = h * (tall ? 32 : 36) / 100;
-        var rh = h * (tall ? 16 : 18) / 100;
+        var top = g.top;
+        var ah = h * 36 / 100;
+        var rh = h * (tall ? 15 : 18) / 100;
         var qh = tall ? h * 10 / 100 : 0;
         if (st.valid) {
             // Value in the middle, zone marker to its right when it fits.
@@ -369,7 +397,7 @@ module Layouts {
                    [st.hrText, st.paceText, st.artifactText]);
         }
         y += rh + qh + 2;
-        drawSpark(dc, st, g, light, y, h - y - h * 3 / 100);
+        drawSpark(dc, st, g, light, y, g.bottom - y);
     }
 
     // bg: the slot background (WHITE or BLACK), obscurity: the OBSCURE_* bits.
@@ -385,11 +413,11 @@ module Layouts {
         var g = new Geom(w, h, obscurity);
         var tier = tierFor(w, h);
         if (tier == TIER_L) {
-            drawL(dc, st, g, fg, light, h);
+            drawL(dc, st, g, fg, light);
         } else if (tier == TIER_M) {
-            drawM(dc, st, g, fg, light, w, h);
+            drawM(dc, st, g, fg, light, w);
         } else {
-            drawS(dc, st, g, light, h);
+            drawS(dc, st, g, light);
         }
     }
 }

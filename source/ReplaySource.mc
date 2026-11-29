@@ -36,11 +36,25 @@ class ReplaySource {
             _sensors.onAntBattery(87);
         }
         var elapsed = nowMs - _t0;
+        if (elapsed - _nextBeatMs > 5000) {
+            // The clock jumped (simulator paused, host asleep): do not replay
+            // the missed minutes in a burst, restart after a gap.
+            _sensors.onAntBeatGap();
+            _nextBeatMs = elapsed;
+        }
         var calls = 0;
         while (_nextBeatMs <= elapsed && calls < MAX_BEATS_PER_CALL) {
             calls += 1;
             emit();
         }
+    }
+
+    // A speed in m/s that follows the HR ramp (2.8 -> 4.2 m/s, 5:57 -> 3:58
+    // per km), so the pace readout can be checked without GPS.
+    public function speed() as Float {
+        var frac = (_nextBeatMs >= RAMP_MS) ? 1.0f
+            : _nextBeatMs.toFloat() / RAMP_MS;
+        return 2.8f + 1.4f * frac;
     }
 
     private function noise() as Number {

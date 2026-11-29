@@ -4,7 +4,7 @@
 stdlib only. Writes resources/drawables/launcher_icon.png (40x40) and, for
 each other launcher size used by the target devices, a
 resources-icon<N>/drawables/ folder that monkey.jungle points those devices
-at (see scripts/gen_products.py --write).
+at (see scripts/gen_products.py --write). Run after gen_products.py --write.
 """
 
 import math
@@ -12,6 +12,9 @@ import os
 import struct
 import sys
 import zlib
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gen_products
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 BG = (11, 22, 32)
@@ -88,7 +91,8 @@ def write(n, folder):
 
 
 if __name__ == "__main__":
-    write(40, "resources")
-    for size in (int(a) for a in sys.argv[1:]):
+    write(gen_products.BASE_ICON, "resources")
+    sizes = sorted(set(gen_products.icon_sizes().values()))
+    for size in sizes:
         write(size, f"resources-icon{size}")
-    print("icons written")
+    print(f"icons written: {gen_products.BASE_ICON}, {sizes}")
