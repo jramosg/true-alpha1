@@ -1,0 +1,12 @@
+<resources>
+    <fitContributions>
+        <fitField id="0" displayInChart="true" sortOrder="0" precision="2" chartTitle="@Strings.FitAlpha1Label" dataLabel="@Strings.FitAlpha1Label" unitLabel="@Strings.UnitAlpha1" fillColor="#2ECC71"/>
+        <fitField id="1" displayInChart="true" sortOrder="1" precision="1" chartTitle="@Strings.FitArtifactLabel" dataLabel="@Strings.FitArtifactLabel" unitLabel="@Strings.UnitPct" fillColor="#FFB020"/>
+        <fitField id="2" sortOrder="2" precision="0" dataLabel="@Strings.FitRrLabel" unitLabel="@Strings.UnitMs"/>
+        <fitField id="3" sortOrder="3" precision="0" dataLabel="@Strings.FitRrFlagLabel" unitLabel="@Strings.UnitFlag"/>
+        <fitField id="4" displayInActivitySummary="true" sortOrder="4" precision="2" dataLabel="@Strings.FitAlpha1AvgLabel" unitLabel="@Strings.UnitAlpha1"/>
+        <fitField id="5" displayInActivitySummary="true" sortOrder="5" precision="0" dataLabel="@Strings.FitBelowVt1Label" unitLabel="@Strings.UnitSec"/>
+        <fitField id="6" displayInActivitySummary="true" sortOrder="6" precision="0" dataLabel="@Strings.FitBelowVt2Label" unitLabel="@Strings.UnitSec"/>
+        <fitField id="7" displayInActivitySummary="true" sortOrder="7" precision="0" dataLabel="@Strings.FitValidPctLabel" unitLabel="@Strings.UnitPct"/>
+    </fitContributions>
+</resources>

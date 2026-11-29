@@ -1,0 +1,48 @@
+<resources>
+    <settings>
+        <setting propertyKey="@Properties.sensorMode" title="@Strings.SetSensorMode">
+            <settingConfig type="list">
+                <listEntry value="0">@Strings.SetModeAuto</listEntry>
+                <listEntry value="1">@Strings.SetModeAnt</listEntry>
+                <listEntry value="2">@Strings.SetModeBle</listEntry>
+            </settingConfig>
+        </setting>
+        <setting propertyKey="@Properties.antSelect" title="@Strings.SetAntSelect">
+            <settingConfig type="list">
+                <listEntry value="0">@Strings.SetAntAny</listEntry>
+                <listEntry value="1">@Strings.SetAntLast</listEntry>
+                <listEntry value="2">@Strings.SetAntFixed</listEntry>
+            </settingConfig>
+        </setting>
+        <setting propertyKey="@Properties.antDeviceId" title="@Strings.SetAntId">
+            <settingConfig type="numeric" min="0" max="65535"/>
+        </setting>
+        <setting propertyKey="@Properties.bleSelect" title="@Strings.SetBleSelect">
+            <settingConfig type="list">
+                <listEntry value="0">@Strings.SetBleClosest</listEntry>
+                <listEntry value="1">@Strings.SetBleLast</listEntry>
+            </settingConfig>
+        </setting>
+        <setting propertyKey="@Properties.vt1" title="@Strings.SetVt1">
+            <settingConfig type="numeric" min="0.40" max="1.20"/>
+        </setting>
+        <setting propertyKey="@Properties.vt2" title="@Strings.SetVt2">
+            <settingConfig type="numeric" min="0.20" max="1.00"/>
+        </setting>
+        <setting propertyKey="@Properties.paceMode" title="@Strings.SetPaceMode">
+            <settingConfig type="list">
+                <listEntry value="0">@Strings.SetShowPace</listEntry>
+                <listEntry value="1">@Strings.SetShowSpeed</listEntry>
+            </settingConfig>
+        </setting>
+        <setting propertyKey="@Properties.hrSource" title="@Strings.SetHrSource">
+            <settingConfig type="list">
+                <listEntry value="0">@Strings.SetHrStrap</listEntry>
+                <listEntry value="1">@Strings.SetHrWatch</listEntry>
+            </settingConfig>
+        </setting>
+        <setting propertyKey="@Properties.writeFitRr" title="@Strings.SetWriteRr">
+            <settingConfig type="boolean"/>
+        </setting>
+    </settings>
+</resources>

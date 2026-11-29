@@ -1,0 +1,153 @@
+import Toybox.Application;
+import Toybox.Application.Properties;
+import Toybox.Application.Storage;
+import Toybox.Lang;
+
+module SensorMode {
+    const AUTO = 0;
+    const ANT = 1;
+    const BLE = 2;
+}
+
+module Select {
+    // antSelect
+    const ANT_ANY = 0;
+    const ANT_LAST = 1;
+    const ANT_FIXED = 2;
+    // bleSelect
+    const BLE_CLOSEST = 0;
+    const BLE_LAST = 1;
+}
+
+// A snapshot of the user settings, read once (and again when the app is told
+// they changed) so compute() never touches Properties.
+class SettingsData {
+    public var sensorMode as Number = SensorMode.AUTO;
+    public var antSelect as Number = Select.ANT_ANY;
+    public var antDeviceId as Number = 0;
+    public var bleSelect as Number = Select.BLE_CLOSEST;
+    public var vt1 as Float = 0.75f;
+    public var vt2 as Float = 0.50f;
+    public var showSpeed as Boolean = false;
+    public var hrFromWatch as Boolean = false;
+    public var writeFitRr as Boolean = true;
+
+    public function initialize() {
+    }
+
+    // ANT+ device number to search for: 0 means any.
+    public function antIdToSearch() as Number {
+        if (antSelect == Select.ANT_FIXED) {
+            return antDeviceId;
+        }
+        if (antSelect == Select.ANT_LAST) {
+            return Settings.getLastAnt();
+        }
+        return 0;
+    }
+
+    // BLE device name that must match; "" means the closest strap.
+    public function bleNameToSearch() as String {
+        return (bleSelect == Select.BLE_LAST) ? Settings.getLastBle() : "";
+    }
+}
+
+module Settings {
+    const KEY_LAST_ANT = "lastAnt";
+    const KEY_LAST_BLE = "lastBle";
+
+    function number(key as String, fallback as Number) as Number {
+        try {
+            var v = Properties.getValue(key);
+            if (v instanceof Number) {
+                return v;
+            }
+        } catch (ex) {
+        }
+        return fallback;
+    }
+
+    function decimal(key as String, fallback as Float) as Float {
+        try {
+            var v = Properties.getValue(key);
+            if (v instanceof Float || v instanceof Number
+                    || v instanceof Double) {
+                return v.toFloat();
+            }
+        } catch (ex) {
+        }
+        return fallback;
+    }
+
+    function flag(key as String, fallback as Boolean) as Boolean {
+        try {
+            var v = Properties.getValue(key);
+            if (v instanceof Boolean) {
+                return v;
+            }
+        } catch (ex) {
+        }
+        return fallback;
+    }
+
+    function clamp(v as Float, lo as Float, hi as Float) as Float {
+        return (v < lo) ? lo : ((v > hi) ? hi : v);
+    }
+
+    function load() as SettingsData {
+        var s = new SettingsData();
+        s.sensorMode = number("sensorMode", SensorMode.AUTO);
+        s.antSelect = number("antSelect", Select.ANT_ANY);
+        s.antDeviceId = number("antDeviceId", 0);
+        s.bleSelect = number("bleSelect", Select.BLE_CLOSEST);
+        var vt1 = clamp(decimal("vt1", 0.75f), 0.40f, 1.20f);
+        var vt2 = clamp(decimal("vt2", 0.50f), 0.20f, 1.00f);
+        s.vt1 = (vt1 > vt2) ? vt1 : vt2;
+        s.vt2 = (vt1 > vt2) ? vt2 : vt1;
+        s.showSpeed = number("paceMode", 0) == 1;
+        s.hrFromWatch = number("hrSource", 0) == 1;
+        s.writeFitRr = flag("writeFitRr", true);
+        return s;
+    }
+
+    function getLastAnt() as Number {
+        try {
+            var v = Storage.getValue(KEY_LAST_ANT);
+            if (v instanceof Number) {
+                return v;
+            }
+        } catch (ex) {
+        }
+        return 0;
+    }
+
+    function getLastBle() as String {
+        try {
+            var v = Storage.getValue(KEY_LAST_BLE);
+            if (v instanceof String) {
+                return v;
+            }
+        } catch (ex) {
+        }
+        return "";
+    }
+
+    // The two setters write only when the value changed (Storage is flash).
+    function setLastAnt(id as Number) as Void {
+        if (id > 0 && id != getLastAnt()) {
+            try {
+                Storage.setValue(KEY_LAST_ANT, id);
+            } catch (ex) {
+            }
+        }
+    }
+
+    function setLastBle(name as String) as Void {
+        if (name.length() > 0 && !name.equals(getLastBle())) {
+            try {
+                Storage.setValue(KEY_LAST_BLE, name);
+            } catch (ex) {
+            }
+        }
+    }
+}

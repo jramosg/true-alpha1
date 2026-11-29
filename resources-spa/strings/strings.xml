@@ -1,0 +1,63 @@
+<resources>
+    <strings>
+        <string id="AppName">TrueAlpha1</string>
+
+        <!-- Field display -->
+        <string id="LabelHr">FC</string>
+        <string id="LabelPace">Ritmo</string>
+        <string id="LabelSpeed">Velocidad</string>
+        <string id="LabelArtifacts">Art</string>
+        <string id="LabelBattery">Bat</string>
+        <string id="ZoneAerobic">AER</string>
+        <string id="ZoneTransition">TRN</string>
+        <string id="ZoneAnaerobic">ANA</string>
+        <string id="StatusSearching">Buscando banda</string>
+        <string id="StatusNoRr">La banda no envía RR</string>
+        <string id="StatusWarmup">Reuniendo latidos</string>
+        <string id="StatusSignal">Corte de señal</string>
+        <string id="StatusArtifacts">Demasiados artefactos</string>
+        <string id="UnitBpm">lpm</string>
+        <string id="UnitPct">%</string>
+        <string id="UnitMs">ms</string>
+        <string id="UnitAlpha1">alpha1</string>
+        <string id="UnitFlag">flag</string>
+        <string id="UnitSec">s</string>
+        <string id="UnitPaceKm">/km</string>
+        <string id="UnitPaceMi">/mi</string>
+        <string id="UnitKmh">km/h</string>
+        <string id="UnitMph">mph</string>
+
+        <!-- FIT developer fields -->
+        <string id="FitAlpha1Label">DFA alfa1</string>
+        <string id="FitArtifactLabel">Artefactos RR</string>
+        <string id="FitRrLabel">Intervalos RR</string>
+        <string id="FitRrFlagLabel">Marcas RR</string>
+        <string id="FitAlpha1AvgLabel">DFA alfa1 medio</string>
+        <string id="FitBelowVt1Label">Tiempo bajo VT1</string>
+        <string id="FitBelowVt2Label">Tiempo bajo VT2</string>
+        <string id="FitValidPctLabel">Alfa1 válido</string>
+
+        <!-- Settings -->
+        <string id="SetSensorMode">Sensor</string>
+        <string id="SetModeAuto">Auto (ANT+ o BLE)</string>
+        <string id="SetModeAnt">Solo ANT+</string>
+        <string id="SetModeBle">Solo BLE</string>
+        <string id="SetAntSelect">Banda ANT+</string>
+        <string id="SetAntAny">Cualquiera (la primera)</string>
+        <string id="SetAntLast">La última usada</string>
+        <string id="SetAntFixed">Id de dispositivo fijo</string>
+        <string id="SetAntId">Id ANT+ (para Id de dispositivo fijo)</string>
+        <string id="SetBleSelect">Banda BLE</string>
+        <string id="SetBleClosest">La más cercana</string>
+        <string id="SetBleLast">La última usada</string>
+        <string id="SetVt1">Umbral VT1 (alfa1)</string>
+        <string id="SetVt2">Umbral VT2 (alfa1)</string>
+        <string id="SetPaceMode">Mostrar</string>
+        <string id="SetShowPace">Ritmo</string>
+        <string id="SetShowSpeed">Velocidad</string>
+        <string id="SetHrSource">Fuente de frecuencia cardíaca</string>
+        <string id="SetHrStrap">Banda (reloj si no hay banda)</string>
+        <string id="SetHrWatch">Reloj</string>
+        <string id="SetWriteRr">Guardar RR en bruto en el FIT</string>
+    </strings>
+</resources>

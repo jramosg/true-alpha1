@@ -1,0 +1,3 @@
+# Added by scripts/build.sh for non-release builds only: turns the synthetic
+# RR replay on by default (the ReplaySource code itself is (:debug)-only).
+base.resourcePath = $(base.resourcePath);resources-debug

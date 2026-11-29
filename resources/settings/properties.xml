@@ -1,0 +1,13 @@
+<resources>
+    <properties>
+        <property id="sensorMode" type="number">0</property>
+        <property id="antSelect" type="number">0</property>
+        <property id="antDeviceId" type="number">0</property>
+        <property id="bleSelect" type="number">0</property>
+        <property id="vt1" type="float">0.75</property>
+        <property id="vt2" type="float">0.50</property>
+        <property id="paceMode" type="number">0</property>
+        <property id="hrSource" type="number">0</property>
+        <property id="writeFitRr" type="boolean">true</property>
+    </properties>
+</resources>

@@ -1,0 +1,136 @@
+import Toybox.FitContributor;
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+// FIT developer fields. Ids and names are documented in docs/FIT_FIELDS.md and
+// must match resources/fitcontributions/fitcontributions.xml.
+//
+// RECORD (once per second, while the activity timer runs):
+//   0 alpha1        FLOAT           written only while alpha1 is valid
+//   1 artifact_pct  FLOAT   %       artifacts in the current window
+//   2 rr_ms         UINT16[6] ms    raw RR of the beats handled this second
+//   3 rr_flag       UINT8[6]        BeatFlag of each of those beats
+// SESSION (written once at the end, refreshed every few seconds):
+//   4 alpha1_avg, 5 time_below_vt1_s, 6 time_below_vt2_s, 7 valid_pct
+//
+// Arrays: DataField.createField() takes :count for array fields (SDK doc of
+// createField). A shorter array is not relied on: the two arrays are always
+// written at their full length, empty slots 0 (rr_ms 0 = no beat). They are
+// also written every second even when empty, so a firmware that repeats the
+// last value of a field nobody updated can never duplicate beats.
+class FitFields {
+    private var _alpha1 as FitContributor.Field? = null;
+    private var _artifact as FitContributor.Field? = null;
+    private var _rr as FitContributor.Field? = null;
+    private var _flag as FitContributor.Field? = null;
+    private var _avg as FitContributor.Field? = null;
+    private var _belowVt1 as FitContributor.Field? = null;
+    private var _belowVt2 as FitContributor.Field? = null;
+    private var _validPct as FitContributor.Field? = null;
+
+    private var _rrBuf as Array<Number> =
+        new [Limits.RR_SLOTS] as Array<Number>;
+    private var _flagBuf as Array<Number> =
+        new [Limits.RR_SLOTS] as Array<Number>;
+    private var _staged as Number = 0;
+    private var _writeRr as Boolean = true;
+
+    // Builds the fields. Any failure leaves the app working without FIT data.
+    public function initialize(field as WatchUi.DataField, writeRr as Boolean) {
+        _writeRr = writeRr;
+        clearStage();
+        try {
+            var rec = { :mesgType => FitContributor.MESG_TYPE_RECORD };
+            var ses = { :mesgType => FitContributor.MESG_TYPE_SESSION };
+            _alpha1 = field.createField("alpha1", 0,
+                FitContributor.DATA_TYPE_FLOAT, rec);
+            _artifact = field.createField("artifact_pct", 1,
+                FitContributor.DATA_TYPE_FLOAT,
+                { :mesgType => FitContributor.MESG_TYPE_RECORD,
+                  :units => "%" });
+            if (writeRr) {
+                _rr = field.createField("rr_ms", 2,
+                    FitContributor.DATA_TYPE_UINT16,
+                    { :mesgType => FitContributor.MESG_TYPE_RECORD,
+                      :count => Limits.RR_SLOTS, :units => "ms" });
+                _flag = field.createField("rr_flag", 3,
+                    FitContributor.DATA_TYPE_UINT8,
+                    { :mesgType => FitContributor.MESG_TYPE_RECORD,
+                      :count => Limits.RR_SLOTS });
+            }
+            _avg = field.createField("alpha1_avg", 4,
+                FitContributor.DATA_TYPE_FLOAT, ses);
+            _belowVt1 = field.createField("time_below_vt1_s", 5,
+                FitContributor.DATA_TYPE_UINT32,
+                { :mesgType => FitContributor.MESG_TYPE_SESSION,
+                  :units => "s" });
+            _belowVt2 = field.createField("time_below_vt2_s", 6,
+                FitContributor.DATA_TYPE_UINT32,
+                { :mesgType => FitContributor.MESG_TYPE_SESSION,
+                  :units => "s" });
+            _validPct = field.createField("valid_pct", 7,
+                FitContributor.DATA_TYPE_FLOAT,
+                { :mesgType => FitContributor.MESG_TYPE_SESSION,
+                  :units => "%" });
+        } catch (ex) {
+        }
+    }
+
+    public function clearStage() as Void {
+        for (var i = 0; i < Limits.RR_SLOTS; i += 1) {
+            _rrBuf[i] = 0;
+            _flagBuf[i] = 0;
+        }
+        _staged = 0;
+    }
+
+    // Adds a beat (or a gap: rrMs 0) to this second's arrays if there is room.
+    public function stage(rrMs as Float, flag as Number) as Void {
+        if (_staged < Limits.RR_SLOTS) {
+            _rrBuf[_staged] = (rrMs + 0.5f).toNumber();
+            _flagBuf[_staged] = flag;
+            _staged += 1;
+        }
+    }
+
+    // alpha1 is null when it is not valid: the field is then left alone.
+    public function writeRecord(alpha1 as Float?, artifactPct as Float?)
+            as Void {
+        try {
+            var a = _alpha1;
+            if (a != null && alpha1 != null) {
+                a.setData(alpha1);
+            }
+            var p = _artifact;
+            if (p != null && artifactPct != null) {
+                p.setData(artifactPct);
+            }
+            var rr = _rr;
+            var fl = _flag;
+            if (_writeRr && rr != null && fl != null) {
+                rr.setData(_rrBuf);
+                fl.setData(_flagBuf);
+            }
+        } catch (ex) {
+        }
+        clearStage();
+    }
+
+    public function writeSession(avg as Float, belowVt1 as Number,
+                                 belowVt2 as Number, validPct as Float)
+            as Void {
+        try {
+            var a = _avg;
+            var b1 = _belowVt1;
+            var b2 = _belowVt2;
+            var v = _validPct;
+            if (a != null && b1 != null && b2 != null && v != null) {
+                a.setData(avg);
+                b1.setData(belowVt1);
+                b2.setData(belowVt2);
+                v.setData(validPct);
+            }
+        } catch (ex) {
+        }
+    }
+}

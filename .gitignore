@@ -1,0 +1,8 @@
+bin/
+*.prg
+*.iq
+*.der
+*.pem
+.DS_Store
+__pycache__/
+*.pyc
