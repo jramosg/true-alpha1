@@ -39,6 +39,8 @@ class SensorManager {
     private var _hrAtMs as Number = 0;
     private var _lastBeatAtMs as Number = 0;
     private var _gotBeat as Boolean = false;
+    // The BLE strap sends no RR: do not reconnect to it until start().
+    private var _bleNoRr as Boolean = false;
     private var _battery as Number = -1;
 
     public function initialize(queue as RrQueue, cfg as SettingsData) {
@@ -63,6 +65,7 @@ class SensorManager {
         _hr = 0;
         _battery = -1;
         _gotBeat = false;
+        _bleNoRr = false;
         _status = StrapStatus.SEARCHING;
         _running = true;
         _radios = radios;
@@ -94,7 +97,7 @@ class SensorManager {
                 }
             }
         }
-        if (useBle() && (_locked == 0 || _locked == 2)) {
+        if (useBle() && !_bleNoRr && (_locked == 0 || _locked == 2)) {
             var b = _ble;
             if (b == null || !b.isRunning()) {
                 if (b != null) {
@@ -249,7 +252,7 @@ class SensorManager {
         }
     }
 
-    public function onBleNoRrIntervals(label as String) as Void {
+    public function onBleNoRrIntervals() as Void {
         if (!_running) {
             return;
         }
@@ -259,10 +262,11 @@ class SensorManager {
                 b.stop();
                 _ble = null;
             }
+            _bleNoRr = true;
             // In AUTO mode, go on searching if ANT+ is still active
             if (_ant != null && _locked == 0) {
                 _status = StrapStatus.SEARCHING;
-                        return;
+                return;
             }
             _status = StrapStatus.NO_RR;
         }

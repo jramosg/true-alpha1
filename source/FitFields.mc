@@ -34,6 +34,7 @@ class FitFields {
         new [Limits.RR_SLOTS] as Array<Number>;
     private var _staged as Number = 0;
     private var _writeRr as Boolean = true;
+    private var _failures as Number = 0;
 
     // Builds the fields. Any failure leaves the app working without FIT data.
     public function initialize(field as WatchUi.DataField, writeRr as Boolean) {
@@ -73,7 +74,19 @@ class FitFields {
                 { :mesgType => FitContributor.MESG_TYPE_SESSION,
                   :units => "%" });
         } catch (ex) {
+            _failures += 1;
         }
+    }
+
+    // For the debug log: "fields created / calls that threw".
+    public function summary() as String {
+        var made = [_alpha1, _artifact, _rr, _flag, _avg, _belowVt1, _belowVt2,
+                    _validPct];
+        var n = 0;
+        for (var i = 0; i < made.size(); i += 1) {
+            n += (made[i] != null) ? 1 : 0;
+        }
+        return n + "/" + _failures;
     }
 
     public function clearStage() as Void {
@@ -112,6 +125,7 @@ class FitFields {
                 fl.setData(_flagBuf);
             }
         } catch (ex) {
+            _failures += 1;
         }
         clearStage();
     }
@@ -131,6 +145,7 @@ class FitFields {
                 v.setData(validPct);
             }
         } catch (ex) {
+            _failures += 1;
         }
     }
 }

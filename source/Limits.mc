@@ -8,6 +8,9 @@ module Limits {
     const RR_SLOTS = 6;
     // Sparkline samples: one per 5 s = the last 10 minutes.
     const SPARK_N = 120;
+    // Alpha1Engine: beats kept in its window. The stub keeps the last 64; the
+    // real algorithm sizes its own buffers here too.
+    const ENGINE_WINDOW = 64;
     // A sparkline sample meaning "no valid alpha1 then".
     const SPARK_NONE = -1.0f;
 }

@@ -11,11 +11,11 @@
         <string id="ZoneAerobic">AER</string>
         <string id="ZoneTransition">TRN</string>
         <string id="ZoneAnaerobic">ANA</string>
-        <string id="StatusSearching">Searching strap</string>
-        <string id="StatusNoRr">Strap sends no RR</string>
-        <string id="StatusWarmup">Collecting beats</string>
-        <string id="StatusSignal">Signal gap</string>
-        <string id="StatusArtifacts">Too many artifacts</string>
+        <string id="StatusSearching">Searching</string>
+        <string id="StatusNoRr">No RR data</string>
+        <string id="StatusWarmup">Warm-up</string>
+        <string id="StatusSignal">No signal</string>
+        <string id="StatusArtifacts">Artifacts</string>
         <string id="UnitBpm">bpm</string>
         <string id="UnitPct">%</string>
         <string id="UnitMs">ms</string>

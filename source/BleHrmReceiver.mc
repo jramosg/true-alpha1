@@ -356,7 +356,7 @@ class BleHrmReceiver extends BluetoothLowEnergy.BleDelegate {
             _noRrPackets += 1;
             if (_noRrPackets >= 15 && !_emittedNoRrError) {
                 _emittedNoRrError = true;
-                _listener.onBleNoRrIntervals(_deviceName);
+                _listener.onBleNoRrIntervals();
             }
             return;
         }

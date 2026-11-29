@@ -361,7 +361,8 @@ class Alpha1Field extends WatchUi.DataField {
                 + " total=" + stats.totalMemory + " maxms=" + _maxMs
                 + " alpha=" + _st.alphaText + " art=" + _st.artifactText
                 + " hr=" + _st.hrText + " q=" + _queue.size()
-                + " errors=" + _errors + " status=" + _st.statusText);
+                + " errors=" + _errors + " fit=" + _fit.summary()
+                + " status=" + _st.statusText);
         }
     }
 

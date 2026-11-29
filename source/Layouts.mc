@@ -224,71 +224,105 @@ module Layouts {
         }
     }
 
-    // alpha1 over its marker/reason: the stack used by S, tall M and the
-    // top of L when alpha1 is "--" (the reason needs the room beside it).
-    function putAlphaStack(dc as Graphics.Dc, st as FieldState, g as Geom,
-                           light as Boolean, t as Number, h as Number,
-                           withZone as Boolean) as Void {
-        g.band(t, t + h);
-        var w = g.r - g.l;
-        var cx = g.l + w / 2;
-        if (withZone) {
+    // A box holds a value over a caption only if it is tall enough for two
+    // lines of the smallest font; on high-resolution screens that is a lot
+    // more pixels than on a 260 px one.
+    function twoLines(dc as Graphics.Dc, h as Number) as Boolean {
+        return h >= dc.getFontHeight(Graphics.FONT_XTINY) * 12 / 5;
+    }
+
+    // One line "0.84 AER" (or just the value when that does not fit).
+    function putAlphaLine(dc as Graphics.Dc, st as FieldState,
+                          light as Boolean, cx as Number, cy as Number,
+                          maxW as Number, maxH as Number) as Void {
+        var s = st.valid ? st.alphaText + " " + zoneText(st) : "--";
+        var font = fit(dc, s, TXT_FONTS, maxW, maxH);
+        if (st.valid && dc.getTextWidthInPixels(s, font) > maxW) {
+            putAlpha(dc, st, light, cx, cy, maxW, maxH);
+            return;
+        }
+        dc.setColor(ink(st, light), Graphics.COLOR_TRANSPARENT);
+        put(dc, cx, cy, font, s);
+    }
+
+    // alpha1 over its marker/reason in the box (cx = centre, t..t+h), or on
+    // one line when the box is too short for two.
+    function putAlphaBox(dc as Graphics.Dc, st as FieldState, light as Boolean,
+                         cx as Number, t as Number, w as Number, h as Number)
+            as Void {
+        if (twoLines(dc, h)) {
             var vh = h * 64 / 100;
             putAlpha(dc, st, light, cx, t + vh / 2, w, vh * 94 / 100);
             putZone(dc, st, light, cx, t + vh + (h - vh) / 2, w, h - vh);
         } else {
-            putAlpha(dc, st, light, cx, t + h / 2, w, h * 94 / 100);
+            putAlphaLine(dc, st, light, cx, t + h / 2, w, h * 94 / 100);
         }
     }
 
-    // A value with a small caption under it.
+    // The same across the visible width of the rows t..t+h. Used by S, tall M
+    // and the top of L when alpha1 is "--".
+    function putAlphaBlock(dc as Graphics.Dc, st as FieldState, g as Geom,
+                           light as Boolean, t as Number, h as Number)
+            as Void {
+        g.band(t, t + h);
+        putAlphaBox(dc, st, light, (g.l + g.r) / 2, t, g.r - g.l, h);
+    }
+
+    // A value with a small caption under it (no caption in a short box).
     function putValue(dc as Graphics.Dc, fg as Number, light as Boolean,
                       cx as Number, top as Number, w as Number, h as Number,
                       value as String, caption as String) as Void {
-        var vh = h * 62 / 100;
+        var two = twoLines(dc, h);
+        var vh = two ? h * 62 / 100 : h;
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        put(dc, cx, top + vh / 2, fit(dc, value, NUM_FONTS, w * 94 / 100, vh),
+        put(dc, cx, top + vh / 2, fit(dc, value, NUM_FONTS, w * 86 / 100, vh),
             value);
-        dc.setColor(grey(light), Graphics.COLOR_TRANSPARENT);
-        put(dc, cx, top + vh + (h - vh) / 2,
-            fit(dc, caption, SMALL_FONTS, w * 94 / 100, h - vh), caption);
+        if (two) {
+            dc.setColor(grey(light), Graphics.COLOR_TRANSPARENT);
+            put(dc, cx, top + vh + (h - vh) / 2,
+                fit(dc, caption, SMALL_FONTS, w * 86 / 100, h - vh), caption);
+        }
     }
 
     function drawS(dc as Graphics.Dc, st as FieldState, g as Geom,
                    light as Boolean) as Void {
-        var h = g.bottom - g.top;
-        putAlphaStack(dc, st, g, light, g.top, h, h >= 56);
+        putAlphaBlock(dc, st, g, light, g.top, g.bottom - g.top);
     }
 
+    // Wide M needs three columns (alpha1 46 %, HR and pace 27 % each), and a
+    // value must fit 86 % of its column in the smallest font. A slot that is
+    // wide on paper can be narrow where the bezel cuts it, so the visible
+    // width decides, and the layout degrades to stacked and then to S.
     function drawM(dc as Graphics.Dc, st as FieldState, g as Geom,
                    fg as Number, light as Boolean, w as Number) as Void {
         var t = g.top;
         var h = g.bottom - g.top;
-        if (w >= h * 3 / 2) {
+        var colMin = dc.getTextWidthInPixels("5:55",
+                                             Graphics.FONT_XTINY);
+        g.band(t, t + h);
+        var l = g.l;
+        var uw = g.r - g.l;
+        if (w >= h * 3 / 2 && uw * 2322 >= colMin * 10000) {
             // Wide: alpha1 | HR | pace side by side.
-            g.band(t, t + h);
-            var l = g.l;
-            var uw = g.r - g.l;
-            var aw = uw * 42 / 100;
+            var aw = uw * 46 / 100;
             var cw = (uw - aw) / 2;
-            var vh = h * 62 / 100;
-            putAlpha(dc, st, light, l + aw / 2, t + vh / 2, aw, vh * 94 / 100);
-            putZone(dc, st, light, l + aw / 2, t + vh + (h - vh) / 2, aw,
-                    h - vh);
+            putAlphaBox(dc, st, light, l + aw / 2, t, aw, h);
             putValue(dc, fg, light, l + aw + cw / 2, t, cw, h, st.hrText,
                      st.sUnitBpm);
             putValue(dc, fg, light, l + aw + cw + cw / 2, t, cw, h,
                      st.paceText, st.paceUnit);
-        } else {
+        } else if (uw * 43 >= colMin * 100) {
             // Tall: alpha1 on top, HR and pace side by side below.
             var th = h * 56 / 100;
-            putAlphaStack(dc, st, g, light, t, th, true);
+            putAlphaBlock(dc, st, g, light, t, th);
             g.band(t + th, t + h);
             var bw = (g.r - g.l) / 2;
             putValue(dc, fg, light, g.l + bw / 2, t + th, bw, h - th, st.hrText,
                      st.sUnitBpm);
             putValue(dc, fg, light, g.l + bw + bw / 2, t + th, bw, h - th,
                      st.paceText, st.paceUnit);
+        } else {
+            drawS(dc, st, g, light);
         }
     }
 
@@ -312,8 +346,9 @@ module Layouts {
                        light as Boolean, t as Number, h as Number) as Void {
         g.band(t, t + h);
         var l = g.l;
-        var lbl = (g.r - g.l >= 150) ? dc.getTextWidthInPixels("0.75",
-            Graphics.FONT_XTINY) + 3 : 0;
+        var fh = dc.getFontHeight(Graphics.FONT_XTINY);
+        var lbl = (g.r - g.l >= 150 && h >= 5 * fh)
+            ? dc.getTextWidthInPixels("0.75", Graphics.FONT_XTINY) + 3 : 0;
         var pw = g.r - g.l - lbl;
         var span = SPARK_MAX - SPARK_MIN;
         var b = t + h;
@@ -363,20 +398,24 @@ module Layouts {
 
     function drawL(dc as Graphics.Dc, st as FieldState, g as Geom,
                    fg as Number, light as Boolean) as Void {
+        // Row heights follow the font, not the slot, so the rows never
+        // overlap on high-resolution screens. Tall slots get two text rows
+        // (HR | pace, then artifacts | battery), short ones a single row.
         var h = g.bottom - g.top;
-        // Tall slots get two text rows (HR | pace, then artifacts | battery),
-        // short ones a single row.
-        var tall = h >= 170;
+        var tr = dc.getFontHeight(Graphics.FONT_TINY);
+        if (tr * 3 > h * 2 / 5) {
+            tr = dc.getFontHeight(Graphics.FONT_XTINY);
+        }
+        var tall = h >= tr * 13 / 2;
+        var rows = tall ? 2 : 1;
+        var ah = (h - rows * tr) * 52 / 100;
         var top = g.top;
-        var ah = h * 36 / 100;
-        var rh = h * (tall ? 15 : 18) / 100;
-        var qh = tall ? h * 10 / 100 : 0;
         if (st.valid) {
             // Value in the middle, zone marker to its right when it fits.
             g.band(top, top + ah);
             var w = g.r - g.l;
             var cx = g.l + w / 2;
-            var used = putAlpha(dc, st, light, cx, top + ah / 2, w * 60 / 100,
+            var used = putAlpha(dc, st, light, cx, top + ah / 2, w * 64 / 100,
                                 ah * 94 / 100);
             var zw = w / 2 - used / 2;
             if (zw > 20) {
@@ -384,19 +423,19 @@ module Layouts {
                         zw, ah / 2);
             }
         } else {
-            putAlphaStack(dc, st, g, light, top, ah, true);
+            putAlphaBlock(dc, st, g, light, top, ah);
         }
         var y = top + ah;
         if (tall) {
-            putRow(dc, g, fg, y, rh,
+            putRow(dc, g, fg, y, tr,
                    [st.hrText + " " + st.sUnitBpm,
                     st.paceText + " " + st.paceUnit]);
-            putRow(dc, g, fg, y + rh, qh, [st.artifactText, st.batteryText]);
+            putRow(dc, g, fg, y + tr, tr, [st.artifactText, st.batteryText]);
         } else {
-            putRow(dc, g, fg, y, rh,
+            putRow(dc, g, fg, y, tr,
                    [st.hrText, st.paceText, st.artifactText]);
         }
-        y += rh + qh + 2;
+        y += rows * tr + 2;
         drawSpark(dc, st, g, light, y, g.bottom - y);
     }
 

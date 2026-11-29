@@ -11,11 +11,11 @@
         <string id="ZoneAerobic">AER</string>
         <string id="ZoneTransition">TRN</string>
         <string id="ZoneAnaerobic">ANA</string>
-        <string id="StatusSearching">Buscando banda</string>
-        <string id="StatusNoRr">La banda no envía RR</string>
-        <string id="StatusWarmup">Reuniendo latidos</string>
-        <string id="StatusSignal">Corte de señal</string>
-        <string id="StatusArtifacts">Demasiados artefactos</string>
+        <string id="StatusSearching">Buscando</string>
+        <string id="StatusNoRr">Sin datos RR</string>
+        <string id="StatusWarmup">Calentando</string>
+        <string id="StatusSignal">Sin señal</string>
+        <string id="StatusArtifacts">Artefactos</string>
         <string id="UnitBpm">lpm</string>
         <string id="UnitPct">%</string>
         <string id="UnitMs">ms</string>

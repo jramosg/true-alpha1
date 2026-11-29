@@ -39,15 +39,16 @@ module Alpha1Reason {
 // across gaps), not a wall clock.
 // =========================================================================
 class Alpha1Engine {
-    private const WINDOW = 64;
     private const MIN_BEATS = 30;
     private const MAX_ARTIFACT_PCT = 20.0f;
     private const MIN_RR_MS = 300.0f;
     private const MAX_RR_MS = 2000.0f;
 
-    private var _ring as Array<Float> = new [WINDOW] as Array<Float>;
-    private var _bad as Array<Boolean> = new [WINDOW] as Array<Boolean>;
-    private var _n as Number = 0;          // beats seen (capped at WINDOW)
+    private var _ring as Array<Float> =
+        new [Limits.ENGINE_WINDOW] as Array<Float>;
+    private var _bad as Array<Boolean> =
+        new [Limits.ENGINE_WINDOW] as Array<Boolean>;
+    private var _n as Number = 0;          // beats seen (capped at the window)
     private var _next as Number = 0;       // next ring slot
     private var _totalBeats as Number = 0;
     private var _gapLeft as Number = 0;    // beats still to skip after a gap
@@ -57,7 +58,7 @@ class Alpha1Engine {
     private var _reason as Number = Alpha1Reason.WARMUP;
 
     public function initialize() {
-        for (var i = 0; i < WINDOW; i += 1) {
+        for (var i = 0; i < Limits.ENGINE_WINDOW; i += 1) {
             _ring[i] = 0.0f;
             _bad[i] = false;
         }
@@ -79,8 +80,8 @@ class Alpha1Engine {
         _flag = bad ? BeatFlag.REJECTED : BeatFlag.OK;
         _ring[_next] = rrMs;
         _bad[_next] = bad;
-        _next = (_next + 1) % WINDOW;
-        if (_n < WINDOW) {
+        _next = (_next + 1) % Limits.ENGINE_WINDOW;
+        if (_n < Limits.ENGINE_WINDOW) {
             _n += 1;
         }
         _totalBeats += 1;
