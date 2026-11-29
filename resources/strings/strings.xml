@@ -16,6 +16,9 @@
         <string id="StatusWarmup">Warm-up</string>
         <string id="StatusSignal">No signal</string>
         <string id="StatusArtifacts">Artifacts</string>
+        <string id="StatusGap">Gap</string>
+        <string id="StatusLowHr">Low HR</string>
+        <string id="StatusFlat">Flat RR</string>
         <string id="UnitBpm">bpm</string>
         <string id="UnitPct">%</string>
         <string id="UnitMs">ms</string>
@@ -36,6 +39,7 @@
         <string id="FitBelowVt1Label">Time below VT1</string>
         <string id="FitBelowVt2Label">Time below VT2</string>
         <string id="FitValidPctLabel">Valid alpha1</string>
+        <string id="FitTransitionalLabel">HR change in window</string>
 
         <!-- Settings -->
         <string id="SetSensorMode">Sensor</string>

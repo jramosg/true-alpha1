@@ -14,6 +14,9 @@ class FieldState {
     public var sWarmup as String = "";
     public var sSignal as String = "";
     public var sArtifactsHigh as String = "";
+    public var sGap as String = "";
+    public var sLowHr as String = "";
+    public var sFlat as String = "";
     public var sUnitBpm as String = "";
     public var sUnitPaceKm as String = "";
     public var sUnitPaceMi as String = "";
@@ -22,6 +25,8 @@ class FieldState {
 
     public var valid as Boolean = false;
     public var alpha1 as Float = 0.0f;
+    // A sharp HR change inside the window: the value is shown, marked.
+    public var transitional as Boolean = false;
     public var alphaText as String = "--";
     public var statusText as String = "";
     public var artifactPct as Float = 0.0f;

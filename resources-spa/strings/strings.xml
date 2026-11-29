@@ -16,6 +16,9 @@
         <string id="StatusWarmup">Calentando</string>
         <string id="StatusSignal">Sin señal</string>
         <string id="StatusArtifacts">Artefactos</string>
+        <string id="StatusGap">Corte</string>
+        <string id="StatusLowHr">FC baja</string>
+        <string id="StatusFlat">RR plano</string>
         <string id="UnitBpm">lpm</string>
         <string id="UnitPct">%</string>
         <string id="UnitMs">ms</string>
@@ -36,6 +39,7 @@
         <string id="FitBelowVt1Label">Tiempo bajo VT1</string>
         <string id="FitBelowVt2Label">Tiempo bajo VT2</string>
         <string id="FitValidPctLabel">Alfa1 válido</string>
+        <string id="FitTransitionalLabel">Cambio de FC en la ventana</string>
 
         <!-- Settings -->
         <string id="SetSensorMode">Sensor</string>

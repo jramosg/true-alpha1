@@ -5,15 +5,21 @@ import Toybox.WatchUi;
 // FIT developer fields. Ids and names are documented in docs/FIT_FIELDS.md and
 // must match resources/fitcontributions/fitcontributions.xml.
 //
-// RECORD (once per second, while the activity timer runs):
-//   0 alpha1        FLOAT           written only while alpha1 is valid
-//   1 artifact_pct  FLOAT   %       artifacts in the current window
-//   2 rr_ms         UINT16[6] ms    raw RR of the beats handled this second
+// RECORD (once per second, while the activity timer runs, always written):
+//   0 alpha1        FLOAT           Limits.FIT_NONE (-1.0) when not valid
+//   1 artifact_pct  FLOAT   %       corrected beats in the last window;
+//                                   Limits.FIT_NONE while the window is empty
+//   2 rr_ms         UINT16[6] ms    raw RR of the beats whose verdict became
+//                                   final this second (about 5 beats late)
 //   3 rr_flag       UINT8[6]        BeatFlag of each of those beats
+//   8 transitional  UINT8           1 = valid alpha1 over a sharp HR change
 // SESSION (written once at the end, refreshed every few seconds):
 //   4 alpha1_avg, 5 time_below_vt1_s, 6 time_below_vt2_s, 7 valid_pct
 //
-// Arrays: DataField.createField() takes :count for array fields (SDK doc of
+// alpha1 and artifact_pct are written every second, with the sentinel when
+// there is no value: the firmware may repeat the last value of a field that
+// was not updated, and a stale alpha1 must never look like a current one.
+//// Arrays: DataField.createField() takes :count for array fields (SDK doc of
 // createField). A shorter array is not relied on: the two arrays are always
 // written at their full length, empty slots 0 (rr_ms 0 = no beat). They are
 // also written every second even when empty, so a firmware that repeats the
@@ -23,6 +29,7 @@ class FitFields {
     private var _artifact as FitContributor.Field? = null;
     private var _rr as FitContributor.Field? = null;
     private var _flag as FitContributor.Field? = null;
+    private var _trans as FitContributor.Field? = null;
     private var _avg as FitContributor.Field? = null;
     private var _belowVt1 as FitContributor.Field? = null;
     private var _belowVt2 as FitContributor.Field? = null;
@@ -59,6 +66,8 @@ class FitFields {
                     { :mesgType => FitContributor.MESG_TYPE_RECORD,
                       :count => Limits.RR_SLOTS });
             }
+            _trans = field.createField("transitional", 8,
+                FitContributor.DATA_TYPE_UINT8, rec);
             _avg = field.createField("alpha1_avg", 4,
                 FitContributor.DATA_TYPE_FLOAT, ses);
             _belowVt1 = field.createField("time_below_vt1_s", 5,
@@ -80,8 +89,8 @@ class FitFields {
 
     // For the debug log: "fields created / calls that threw".
     public function summary() as String {
-        var made = [_alpha1, _artifact, _rr, _flag, _avg, _belowVt1, _belowVt2,
-                    _validPct];
+        var made = [_alpha1, _artifact, _rr, _flag, _trans, _avg, _belowVt1,
+                    _belowVt2, _validPct];
         var n = 0;
         for (var i = 0; i < made.size(); i += 1) {
             n += (made[i] != null) ? 1 : 0;
@@ -97,6 +106,10 @@ class FitFields {
         _staged = 0;
     }
 
+    public function hasRoom() as Boolean {
+        return _staged < Limits.RR_SLOTS;
+    }
+
     // Adds a beat (or a gap: rrMs 0) to this second's arrays if there is room.
     public function stage(rrMs as Float, flag as Number) as Void {
         if (_staged < Limits.RR_SLOTS) {
@@ -106,17 +119,23 @@ class FitFields {
         }
     }
 
-    // alpha1 is null when it is not valid: the field is then left alone.
-    public function writeRecord(alpha1 as Float?, artifactPct as Float?)
-            as Void {
+    // Every second: alpha1 and artifactPct are Limits.FIT_NONE when there is
+    // no value (setData is never skipped, see the header); transitional is 1
+    // only for a valid alpha1 over a sharp HR change.
+    public function writeRecord(alpha1 as Float, artifactPct as Float,
+                                transitional as Number) as Void {
         try {
             var a = _alpha1;
-            if (a != null && alpha1 != null) {
+            if (a != null) {
                 a.setData(alpha1);
             }
             var p = _artifact;
-            if (p != null && artifactPct != null) {
+            if (p != null) {
                 p.setData(artifactPct);
+            }
+            var t = _trans;
+            if (t != null) {
+                t.setData(transitional);
             }
             var rr = _rr;
             var fl = _flag;

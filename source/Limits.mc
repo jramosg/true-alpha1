@@ -8,9 +8,25 @@ module Limits {
     const RR_SLOTS = 6;
     // Sparkline samples: one per 5 s = the last 10 minutes.
     const SPARK_N = 120;
-    // Alpha1Engine: beats kept in its window. The stub keeps the last 64; the
-    // real algorithm sizes its own buffers here too.
-    const ENGINE_WINDOW = 64;
     // A sparkline sample meaning "no valid alpha1 then".
     const SPARK_NONE = -1.0f;
+    // FIT record value meaning "not valid now" (alpha1, artifact_pct). The
+    // field is written every second, so a stale value is never repeated.
+    const FIT_NONE = -1.0f;
+
+    // Alpha1Engine (research/dfa/SPEC.md, sections 2 and 3). The sizes follow
+    // from the SPEC constants; tests/verify_project.py checks them.
+    // Corrected beats kept: 240 bpm x 120 s.
+    const ENGINE_CAP = 480;
+    // Reference beats for the median / MAD (SPEC K).
+    const ENGINE_K = 11;
+    // Raw beats waiting for their verdict (SPEC LOOK + 1).
+    const ENGINE_PEND = 6;
+    // Raw beats with a final verdict waiting for the FIT arrays (up to 5
+    // pending + 6 added in one compute(), twice, plus the gap markers).
+    const ENGINE_OUT = 24;
+    // compute() calls per evaluation: one phase per call (SPEC section 8).
+    const ENGINE_PERIOD = 5;
+    // No beat for this long = a signal gap (SPEC section 1, GAP_S).
+    const GAP_MS = 3000;
 }

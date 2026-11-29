@@ -8,5 +8,6 @@
         <fitField id="5" displayInActivitySummary="true" sortOrder="5" precision="0" dataLabel="@Strings.FitBelowVt1Label" unitLabel="@Strings.UnitSec"/>
         <fitField id="6" displayInActivitySummary="true" sortOrder="6" precision="0" dataLabel="@Strings.FitBelowVt2Label" unitLabel="@Strings.UnitSec"/>
         <fitField id="7" displayInActivitySummary="true" sortOrder="7" precision="0" dataLabel="@Strings.FitValidPctLabel" unitLabel="@Strings.UnitPct"/>
+        <fitField id="8" sortOrder="8" precision="0" dataLabel="@Strings.FitTransitionalLabel" unitLabel="@Strings.UnitFlag"/>
     </fitContributions>
 </resources>

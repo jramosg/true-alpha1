@@ -14,14 +14,13 @@ import Toybox.WatchUi;
 //                   of alpha1 with the VT1 / VT2 reference lines
 //
 // Colour is never the only cue: the zone is also printed (AER / TRN / ANA,
-// with * when the window has more than ART_WARN_PCT % artifacts) and an
-// invalid alpha1 is "--" with the reason.
+// followed by ~ when a sharp heart-rate change inside the window may have
+// inflated the value) and an invalid alpha1 is "--" with the reason.
 module Layouts {
     const TIER_S = 0;
     const TIER_M = 1;
     const TIER_L = 2;
 
-    const ART_WARN_PCT = 5.0f;
     const SPARK_MIN = 0.2f;
     const SPARK_MAX = 1.4f;
 
@@ -175,7 +174,7 @@ module Layouts {
         }
         var z = (st.alpha1 >= st.vt1) ? st.sZoneAer
             : ((st.alpha1 >= st.vt2) ? st.sZoneTrn : st.sZoneAna);
-        return (st.artifactPct >= ART_WARN_PCT) ? z + "*" : z;
+        return st.transitional ? z + "~" : z;
     }
 
     function fit(dc as Graphics.Dc, s as String,
