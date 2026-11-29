@@ -15,7 +15,7 @@ Cifras de `results/*.txt`, generadas con `python3 -B research/dfa/run_all.py` (s
 | Ventana | 150 repeticiones por celda (ventana × FC × alpha × tendencia) | sesgo y DE por ventana | fisiología real |
 | Artefactos | conjunto de desarrollo (ajuste) frente a *held-out* (semillas, rangos y mezcla distintos; evaluado con constantes congeladas) | error de alpha1 por estrategia y tasa; regla de puerta | artefactos reales de banda en carrera |
 | `float32` | puerto con `numpy.float32` en cada operación | impacto de la precisión simple | `Math.ln`, *watchdog* y memoria reales |
-| Vectores | 16 JSON autovalidados en `tests/test_dfa.py` | comparación bit a bit posible | que el puerto Monkey C sea correcto |
+| Vectores | 18 JSON autovalidados en `tests/test_dfa.py` | comparación bit a bit posible | que el puerto Monkey C sea correcto |
 
 Circularidad: generador, detector, estudio y puerto los escribió el mismo agente. El puerto `float32` se escribió desde `SPEC.md` con otra estructura (anillos fijos) y coincide en todas las marcas de los vectores, pero no es una reimplementación por un segundo autor. Además, las cifras de este informe se contrastaron una a una con `results/artifacts.txt` antes de guardarlo.
 
@@ -167,6 +167,32 @@ Con artefactos inyectados:
 
 Conclusión: el detector **no** sirve para reposo y la puerta lo oculta. No hay artefactos reales grabados: el FIT de TrueHRV solo guarda latidos aceptados, uno por segundo.
 
+### 5.6 Marcador de transición (cambios bruscos de FC)
+
+Los cambios bruscos de FC dentro de la ventana inflan alpha1 (sección 4). Como no hay detrendido que lo evite, se añadió un marcador que **califica** el valor sin ocultarlo. La regla toma bloques de 10 s de RR corregido (el último parcial cuenta si dura ≥ 5 s) y calcula la FC media de cada bloque como `60000·latidos/tiempo`. La ventana se marca como transitoria si `max − min ≥ 0.10 ×` la FC media de toda la ventana. Necesita estado O(1) y unas `n` sumas y 12 divisiones por evaluación, dentro del recorrido de la instantánea (`SPEC.md`, sección 5.1). En el FIT se escribe como booleano por registro.
+
+**Diseño del estudio** (`study_transitional.py`, `results/transitional.txt`):
+- Seis perfiles de FC con parámetros aleatorios: estable, rampa lenta (0.02–0.12 lpm/s), deriva, *sprint* (+10–50 lpm), intervalos (+15–40 lpm) y colina (+8–30 lpm en 60–240 s).
+- 500 ventanas de 120 s por perfil y conjunto, con FC 100–180 y alpha, DE, RSA y posición del evento aleatorios.
+- La verdad se obtiene emparejando cada ventana con la misma realización de ruido y RSA a FC constante, sobre los mismos índices de latido. Una ventana está "afectada" si |alpha1 (con SP) − alpha1 estable| > 0.10.
+- Objetivos fijados antes de mirar: marcar ≥ 90 % de las ventanas afectadas y ≤ 5 % de las estables o de rampa lenta.
+- Procedimiento de elección, también fijado antes: rejilla de bloque 10/15/20 s × rango absoluto o relativo × umbral; se toma la mayor sensibilidad con ≤ 5 % de marcas en estable + rampa lenta + deriva.
+- Primer resultado de desarrollo descartado por un error de método: el emparejamiento no estaba alineado por latido y atribuía al cambio de FC un 4–6 % de ventanas afectadas en perfiles estables. Ninguna regla alcanzaba entonces el objetivo (mejor: 79.4 % de sensibilidad con 4.9 % de falsas marcas). Corregido el emparejamiento, solo en desarrollo, se eligió bloque de 10 s y umbral relativo de 0.10.
+
+**Resultados:**
+- **Desarrollo:** sensibilidad 96.4 % (253 ventanas afectadas); falsas marcas 4.9 % en estable + rampa lenta + deriva y 4.7 % en estable + rampa lenta. Con umbral 0.11: 96.0 % y 2.7 %; con 0.09: 96.4 % y 8.8 %.
+- ***Held-out*, evaluado una sola vez con la regla congelada:** sensibilidad 91.1 % (257 afectadas); falsas marcas 3.3 % (estable + rampa lenta + deriva) y 3.8 % (estable + rampa lenta). **Se cumplen los dos objetivos.**
+- **Sesgo:** las ventanas marcadas tienen sesgo +0.073 y RMSE 0.137 frente a la ventana estable emparejada; las no marcadas, +0.004 y 0.025.
+- **Por perfil:** *sprint* 39.6 % marcadas (sesgo +0.085 frente a +0.006 sin marca); intervalos 92.0 % (+0.106 frente a +0.053); colina 44.0 % (+0.007 frente a +0.002); rampa lenta 7.4 %; deriva 2.2 %; estable 0.2 %.
+- ***Held-out* con 2 % de artefactos** (marcador calculado sobre la serie corregida): sensibilidad 95.5 %; falsas marcas 4.3 % (estable + rampa lenta + deriva) y **5.5 % (estable + rampa lenta), por encima del objetivo del 5 %**.
+
+**Resultados negativos y límites:**
+1. El umbral 0.10 está en el borde del objetivo (4.9 % en desarrollo), y la rampa lenta sola se marca un 7.4–10.2 %: el objetivo solo se cumple de forma agregada.
+2. Las colinas se marcan en un 44 % aunque su sesgo es despreciable (marcas innecesarias pero inocuas).
+3. En intervalos, las ventanas no marcadas siguen con sesgo de +0.04 a +0.05 (el 22.5 % de ellas está afectado).
+4. El marcador no corrige alpha1: solo avisa de que el valor puede estar inflado por un cambio de FC reciente.
+5. Todo procede de perfiles de FC sintéticos; no se ha comprobado en carreras reales.
+
 ## 6. Aritmética `float32` y diseño de tiempo real
 
 Ventanas idénticas (2000 ventanas, N entre 199 y 419):
@@ -194,7 +220,7 @@ Memoria: ≈ 10.2 KB de datos IEEE. La sobrecarga de los `Array` de Monkey C est
 
 ## 7. Vectores
 
-16 vectores: ventana no llena, RR constante, tres limpios (FC 160 / 130 / 175), omitidos, extra, ectópicos, ráfagas, 8 % de artefactos, hueco, todo artefacto, FC 238, FC 45, *sprint* con artefactos y límites duros. `tests/test_dfa.py` los reproduce bit a bit en `dfa_f32` y comprueba `dfa_ref` dentro de 5e-3. Resultado: ALL CHECKS PASSED.
+18 vectores: ventana no llena, RR constante, tres limpios (FC 160 / 130 / 175), omitidos, extra, ectópicos, ráfagas, 8 % de artefactos, hueco, todo artefacto, FC 238, FC 45, *sprint* con artefactos, límites duros, un *sprint* marcado como transitorio y una ventana estable sin marca. `tests/test_dfa.py` los reproduce bit a bit en `dfa_f32` y comprueba `dfa_ref` dentro de 5e-3. Resultado: ALL CHECKS PASSED.
 
 ## 8. Qué NO está verificado
 
@@ -203,7 +229,7 @@ Memoria: ≈ 10.2 KB de datos IEEE. La sobrecarga de los `Array` de Monkey C est
 - Artículo original de Lipponen-Tarvainen y texto de Peng 1995 (solo vía [L1] y [P1]).
 - Monkey C: precisión de `Math.ln`, ausencia de multiplicación-suma fusionada, límite del *watchdog*, tiempo por operación y memoria por elemento.
 - Que el puerto Monkey C exista y coincida (pendiente).
-- Sesgo tras cambios bruscos de FC: está documentado y se señala con el marcador de transitorio (sección 5.6, si está presente), no se corrige.
+- Sesgo tras cambios bruscos de FC: está documentado y se señala con el marcador de transición (sección 5.6), no se corrige; en intervalos el marcador deja sin avisar el 22.5 % de las ventanas afectadas.
 - Ectópicos del 10–15 %: no se detectan.
 - Frecuencias de reposo y caminata: el detector sobrecorrige y la puerta muestra `--`.
 
