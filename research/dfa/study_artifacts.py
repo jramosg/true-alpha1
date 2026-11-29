@@ -299,11 +299,19 @@ def heldout(out, pk, gate_pct):
                  and r["run"] <= D.Gate.RUN_MAX and r["n"] >= D.Gate.N_MIN]
         b, rm, n = err_stats(shown, "d_causal")
         b2, rm2, _ = err_stats(shown, "d_causal", "design")
+        e = np.array([abs(r["d_causal"] - r["clean"]) for r in shown])
+        e = e[np.isfinite(e)]
+        big = [r for r in shown if abs(r["d_causal"] - r["clean"]) > 0.1]
+        und = sum(1 for r in big if r["fn"] > 0)
         tab.append([f"{rate}%", f"{100.0 * len(shown) / len(sel):.1f}",
-                    f"{b:+.3f}", f"{rm:.3f}", f"{b2:+.3f}", f"{rm2:.3f}"])
+                    f"{b:+.3f}", f"{rm:.3f}",
+                    f"{np.percentile(e, 50):.3f}" if len(e) else "-",
+                    f"{np.percentile(e, 95):.3f}" if len(e) else "-",
+                    f"{len(big)} ({und})", f"{b2:+.3f}", f"{rm2:.3f}"])
     for line in fmt_table(["rate", "% windows shown", "bias vs clean",
-                           "RMSE vs clean", "bias vs design",
-                           "RMSE vs design"], tab):
+                           "RMSE vs clean", "median |err|", "P95 |err|",
+                           "|err|>0.1 (with missed artifacts)",
+                           "bias vs design", "RMSE vs design"], tab):
         out(line)
     out("")
     out("### HELD-OUT: d_causal error by HR-trend kind (all rates pooled)")
