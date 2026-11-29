@@ -96,7 +96,7 @@ module Harness {
             }
             var before = e.getEvalCount();
             var phase = e.getTickPhase();
-            s.t.num("tick " + c + " phase", phase, c % 5);
+            s.t.num("tick " + c + " phase", phase, c % Limits.ENGINE_PERIOD);
             e.tick();
             s.sync();
             var done = e.getEvalCount() - before;
@@ -244,7 +244,7 @@ class Session {
             steps += 1;
         }
         t.checks += 1;
-        if (steps > 4) {
+        if (steps >= Limits.ENGINE_PERIOD) {
             t.bad("evaluation " + k + " took " + steps + " steps");
         }
         compareEval(k, "eval " + k + " (after beat "

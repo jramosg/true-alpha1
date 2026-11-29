@@ -40,6 +40,7 @@ import glob
 import json
 import math
 import os
+import re
 import struct
 import sys
 
@@ -53,6 +54,12 @@ REASONS = {"ok": 0, "warmup": 1, "few_beats": 2, "artifacts": 3, "burst": 4,
 STREAM_SEED = 20261129
 STREAM_SECONDS = 600
 STREAM_GAP_TICK = 360
+
+
+def engine_period():
+    """compute() calls per evaluation, from source/Limits.mc."""
+    with open(os.path.join(ROOT, "source", "Limits.mc"), encoding="utf-8") as f:
+        return int(re.search(r"const ENGINE_PERIOD = (\d+);", f.read()).group(1))
 
 
 def hex8(v):
@@ -120,7 +127,8 @@ def build_stream():
     ticks = [ticks[i] for i in keep]
     ms = [ms[i] for i in keep]
     arrival = [arrival[i] for i in keep]
-    n_ticks = STREAM_SECONDS + 5
+    period = engine_period()
+    n_ticks = STREAM_SECONDS + period
     per_tick = [0] * n_ticks
     for a in arrival:
         per_tick[a] += 1
@@ -136,9 +144,9 @@ def build_stream():
                 q.mark_gap()
             q.add_beat(ms[i])
             i += 1
-        if c % 5 == 0:
+        if c % period == 0:
             a, reason, n, art, tr = q.evaluate()
-            done = c + 4 if reason in ("ok", "degenerate") else c
+            done = c + period - 1 if reason in ("ok", "degenerate") else c
             evals.append((c, done, a, reason, n, art, tr))
     assert i == len(ms)
     reasons = sorted(set(e[3] for e in evals))

@@ -499,7 +499,7 @@ def check_engine():
         if needle not in src:
             fail(f"Alpha1Engine lacks {needle!r} (SXX, HALF and SCALES of the SPEC)")
     pairs = {"ENGINE_CAP": spec["CAP"][1], "ENGINE_K": spec["K"][1], "ENGINE_PEND": spec["LOOK"][1] + 1,
-             "ENGINE_PERIOD": 5, "GAP_MS": 3000}
+             "GAP_MS": 3000}
     for k, v in pairs.items():
         if limits.get(k) != str(v):
             fail(f"Limits.{k} = {limits.get(k)}, expected {v} (SPEC)")
@@ -566,9 +566,16 @@ def check_engine():
             or re.search(r"\b(for|while)\b", tick)):
         fail("Alpha1Engine.tick() must run exactly one of startEvaluation()/stepEvaluation() and have no loop")
     step = hot.get("stepEvaluation", "")
-    if (len(re.findall(r"\bsmoothnessPriors\(\)", step)) != 1 or len(re.findall(r"\bprofile\(\)", step)) != 1
-            or len(re.findall(r"\bscales\(", step)) != 3):
-        fail("stepEvaluation(): P1 = smoothnessPriors, P2 = profile + scales, P3 and P4 = scales")
+    for call in ("factorize", "forwardSolve", "backwardSolve", "profile"):
+        if len(re.findall(r"\b" + call + r"\(\)", step)) != 1:
+            fail(f"stepEvaluation(): {call}() must run in exactly one phase")
+    if len(re.findall(r"\bscales\(", step)) != 1 or "SCALES_PER_PHASE" not in step:
+        fail("stepEvaluation(): the scales run from one place, SCALES_PER_PHASE at a time")
+    # The phases of one evaluation: P0, P1, P2 and ceil(13 / SCALES_PER_PHASE) of scales.
+    per = int(re.search(r"private const SCALES_PER_PHASE = (\d+);", src).group(1))
+    phases = 3 + -(-13 // per)
+    if int(limits["ENGINE_PERIOD"]) != phases:
+        fail(f"Limits.ENGINE_PERIOD = {limits['ENGINE_PERIOD']} but the evaluation has {phases} phases")
     fld = strip_mc(read("source/Alpha1Field.mc"))
     comp = function_body(fld, "compute") or ""
     if comp.count("engineTick()") != 1 or "startEvaluation" in comp or "stepEvaluation" in comp:

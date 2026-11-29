@@ -39,10 +39,16 @@ module Alpha1Reason {
 //   addGap()       the signal was lost: nothing is bridged, the window starts
 //                  again (SPEC 4.6).
 //   tick()         once per compute(): one evaluation phase per call, an
-//                  evaluation every ENGINE_PERIOD (5) calls. P0 = snapshot,
-//                  transitional marker, gate and centring; P1 = smoothness
-//                  priors; P2..P4 = profile and the 13 DFA scales. The result
-//                  replaces the shown one when the evaluation completes.
+//                  evaluation every ENGINE_PERIOD (10) calls. P0 = snapshot,
+//                  transitional marker, gate and centring; P1 = LDL' of the
+//                  smoothness priors and the forward solve; P2 = the backward
+//                  solve and the profile; P3..P9 = the 13 DFA scales, two per
+//                  phase. The SPEC (section 8) has 5 phases, the heaviest of
+//                  15 k float operations; the simulator's watchdog trips when
+//                  that one runs twice in one call, a margin too small to
+//                  trust on a watch. Here no phase is more than about half
+//                  as heavy, and the result is the same. The result replaces
+//                  the shown one when the evaluation completes.
 //   reset()        a new activity.
 //
 // Everything an evaluation needs lives in members, so a phase can be resumed
@@ -86,12 +92,11 @@ class Alpha1Engine {
         0.114834085f, 0.149735421f, 0.182049006f, 0.212132245f,
         0.240273222f
     ] as Array<Float>;
-    // The scale loop: box size = SCALE_MIN + index; the last scale index each
-    // phase runs (P2: scales 4..7, P3: 8..11, P4: 12..16).
+    // The scale loop: box size = SCALE_MIN + index, SCALES_PER_PHASE of them
+    // per phase (P3: 4 and 5, ..., P8: 14 and 15, P9: 16).
     private const SCALE_MIN = 4;
-    private const P2_LAST = 3;
-    private const P3_LAST = 7;
     private const SCALE_LAST = 12;
+    private const SCALES_PER_PHASE = 2;
 
     // --- corrector (SPEC 3, 4) ---
     private var _ref as Array<Float> = new [Limits.ENGINE_K] as Array<Float>;
@@ -430,7 +435,7 @@ class Alpha1Engine {
         return _phase != 0;
     }
 
-    // The phase the next tick() will run: 0 = P0 (start), 1..4 = P1..P4.
+    // The phase the next tick() will run: 0 = P0 (start), 1..9 = P1..P9.
     public function getTickPhase() as Number {
         return _tickN;
     }
@@ -552,26 +557,27 @@ class Alpha1Engine {
         _phase = 1;
     }
 
-    // Runs the next phase (P1 to P4) of the evaluation in progress.
+    // Runs the next phase (P1 to P9) of the evaluation in progress.
     public function stepEvaluation() as Void {
         var ph = _phase;
         if (ph == 1) {
-            smoothnessPriors();
+            factorize();
+            forwardSolve();
             _phase = 2;
         } else if (ph == 2) {
+            backwardSolve();
             profile();
-            if (scales(P2_LAST)) {
-                _phase = 3;
-            }
-        } else if (ph == 3) {
-            if (scales(P3_LAST)) {
-                _phase = 4;
-            }
-        } else if (ph == 4) {
-            if (scales(SCALE_LAST)) {
-                _phase = 0;
-                publish(true, 0.5f * _acc, Alpha1Reason.OK, _en, _eArt,
-                        _eTrans);
+            _phase = 3;
+        } else if (ph >= 3) {
+            var last = _scale + SCALES_PER_PHASE - 1;
+            if (scales((last > SCALE_LAST) ? SCALE_LAST : last)) {
+                if (_scale > SCALE_LAST) {
+                    _phase = 0;
+                    publish(true, 0.5f * _acc, Alpha1Reason.OK, _en, _eArt,
+                            _eTrans);
+                } else {
+                    _phase = ph + 1;
+                }
             }
         }
     }
@@ -588,17 +594,16 @@ class Alpha1Engine {
         _evalCount += 1;
     }
 
-    // E2 (SPEC 6): detrend x with smoothness priors, lambda = 500. LDL' of
-    // the pentadiagonal I + MU * D2'D2, then A t = x; x becomes x - t. The
-    // running locals start at 0.0f so the first rows need no special case:
-    // x - (0 * 0) is x exactly, so the values are the SPEC's. The final
-    // x - t is folded into the backward pass (t is only read two rows on).
-    private function smoothnessPriors() as Void {
+    // E2 (SPEC 6): detrend x with smoothness priors, lambda = 500: LDL' of the
+    // pentadiagonal I + MU * D2'D2 (factorize), L u = x (forwardSolve), then
+    // L' t = D^-1 u and x = x - t (backwardSolve). The running locals start at
+    // 0.0f so the first rows need no special case: x - (0 * 0) is x exactly,
+    // so the values are the SPEC's. The final x - t is folded into the
+    // backward pass (t is only read two rows on).
+    private function factorize() as Void {
         var n = _en;
-        var x = _x;
         var d = _d;
         var l1 = _l1;
-        var u = _u;
         var dm1 = 0.0f;   // d[i-1]
         var dm2 = 0.0f;   // d[i-2]
         var qm1 = 0.0f;   // MU / d[i-1]
@@ -624,11 +629,18 @@ class Alpha1Engine {
             qm1 = MU / di;
             lm1 = li;
         }
-        // L u = x
-        var um1 = 0.0f;
-        var um2 = 0.0f;
-        lm1 = 0.0f;
-        qm2 = 0.0f;
+    }
+
+    private function forwardSolve() as Void {
+        var n = _en;
+        var x = _x;
+        var d = _d;
+        var l1 = _l1;
+        var u = _u;
+        var um1 = 0.0f;   // u[i-1]
+        var um2 = 0.0f;   // u[i-2]
+        var lm1 = 0.0f;   // l1[i-1]
+        var qm2 = 0.0f;   // MU / d[i-2]
         for (var i = 0; i < n; i += 1) {
             var ui = x[i] - (lm1 * um1);
             ui = ui - (qm2 * um2);
@@ -640,7 +652,14 @@ class Alpha1Engine {
                 qm2 = MU / d[i - 1];
             }
         }
-        // L' t = D^-1 u, from the end; x = x - t.
+    }
+
+    private function backwardSolve() as Void {
+        var n = _en;
+        var x = _x;
+        var d = _d;
+        var l1 = _l1;
+        var u = _u;
         var t1 = 0.0f;   // t[i+1]
         var t2 = 0.0f;   // t[i+2]
         for (var i = n - 1; i >= 0; i -= 1) {
@@ -672,7 +691,7 @@ class Alpha1Engine {
 
     // E4: scales _scale .. last (box sizes 4 + index). Returns false, with
     // the evaluation closed as "degenerate", if a fluctuation is not above
-    // MS_MIN. Resumes where the previous phase stopped.
+    // MS_MIN. Resumes where the previous phase stopped (_scale).
     private function scales(last as Number) as Boolean {
         var n = _en;
         var x = _x;

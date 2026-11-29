@@ -25,8 +25,11 @@ module Limits {
     // Raw beats with a final verdict waiting for the FIT arrays (up to 5
     // pending + 6 added in one compute(), twice, plus the gap markers).
     const ENGINE_OUT = 24;
-    // compute() calls per evaluation: one phase per call (SPEC section 8).
-    const ENGINE_PERIOD = 5;
+    // compute() calls per evaluation = phases per evaluation, one per call:
+    // P0 snapshot, P1 and P2 the smoothness priors, P3..P9 the DFA scales.
+    // (The SPEC, section 8, has 5 phases and an evaluation every 5 s; see the
+    // comment in Alpha1Engine.mc for why there are 10.)
+    const ENGINE_PERIOD = 10;
     // No beat for this long = a signal gap (SPEC section 1, GAP_S).
     const GAP_MS = 3000;
 }

@@ -372,6 +372,15 @@ class Alpha1Field extends WatchUi.DataField {
         _engine.tick();
     }
 
+    (:debug)
+    private function phaseTimes() as String {
+        var s = "" + _phaseMax[0];
+        for (var i = 1; i < Limits.ENGINE_PERIOD; i += 1) {
+            s += "/" + _phaseMax[i];
+        }
+        return s;
+    }
+
     // One line every 10 s: free heap, its minimum so far, slowest compute().
     (:debug)
     private function debugLog(t0 as Number) as Void {
@@ -389,9 +398,7 @@ class Alpha1Field extends WatchUi.DataField {
                 + " total=" + stats.totalMemory + " maxms=" + _maxMs
                 + " alpha=" + _st.alphaText + (_st.transitional ? "~" : "")
                 + " art=" + _st.artifactText + " win=" + _engine.getWindowBeats()
-                + " evals=" + _engine.getEvalCount() + " phms="
-                + _phaseMax[0] + "/" + _phaseMax[1] + "/" + _phaseMax[2] + "/"
-                + _phaseMax[3] + "/" + _phaseMax[4]
+                + " evals=" + _engine.getEvalCount() + " phms=" + phaseTimes()
                 + " hr=" + _st.hrText + " q=" + _queue.size()
                 + " errors=" + _errors + " fit=" + _fit.summary()
                 + " status=" + _st.statusText);

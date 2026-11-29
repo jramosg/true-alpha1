@@ -23,12 +23,14 @@ import Toybox.Math;
 //
 // Scenarios 1, 2, 3, 5 and 6 first feed 130 s of beats straight into the
 // engine ("pre-roll", so the screenshots do not wait two minutes), then go on
-// live through the strap path.
+// live through the strap path. The pre-roll takes PREROLL_PER_CALL beats per
+// compute() (the simulator's watchdog trips at about 90 beats in one call).
 (:debug)
 class ReplaySource {
     private const MAX_BEATS_PER_CALL = 16;
     private const RAMP_MS = 420000;
     private const PREROLL_MS = 130000;
+    private const PREROLL_PER_CALL = 24;
     private const GAP_LEN_MS = 5000;
 
     private var _sensors as SensorManager;
@@ -59,9 +61,18 @@ class ReplaySource {
         if (_t0 < 0) {
             _t0 = nowMs;
             _sensors.onAntBattery(87);
-            while (_nextBeatMs < 0) {
+        }
+        if (_nextBeatMs < 0) {
+            var fed = 0;
+            while (_nextBeatMs < 0 && fed < PREROLL_PER_CALL) {
                 emit();
+                fed += 1;
             }
+            if (_nextBeatMs < 0) {
+                return;
+            }
+            // Live time starts now, after the pre-roll.
+            _t0 = nowMs;
             _live = true;
         }
         var elapsed = nowMs - _t0;

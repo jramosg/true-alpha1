@@ -217,10 +217,14 @@ function t_phase_timing_worst_case(logger as Test.Logger) as Boolean {
     }
     var beatsMs = System.getTimer() - t0;
     var reps = 30;
-    var sum = [0, 0, 0, 0, 0] as Array<Number>;
-    var mx = [0, 0, 0, 0, 0] as Array<Number>;
+    var sum = new [Limits.ENGINE_PERIOD] as Array<Number>;
+    var mx = new [Limits.ENGINE_PERIOD] as Array<Number>;
+    for (var ph = 0; ph < Limits.ENGINE_PERIOD; ph += 1) {
+        sum[ph] = 0;
+        mx[ph] = 0;
+    }
     for (var r = 0; r < reps; r += 1) {
-        for (var ph = 0; ph < 5; ph += 1) {
+        for (var ph = 0; ph < Limits.ENGINE_PERIOD; ph += 1) {
             var p0 = System.getTimer();
             if (ph == 0) {
                 e.startEvaluation();
@@ -237,7 +241,7 @@ function t_phase_timing_worst_case(logger as Test.Logger) as Boolean {
     var line = "A1TIME|window=" + e.getWindowBeats() + "|valid="
         + e.isValid() + "|beats=" + rr.size() + " in " + beatsMs
         + " ms (worst addBeat " + beatMax + " ms)|reps=" + reps;
-    for (var ph = 0; ph < 5; ph += 1) {
+    for (var ph = 0; ph < Limits.ENGINE_PERIOD; ph += 1) {
         line += "|P" + ph + " mean=" + (sum[ph].toFloat() / reps).format("%.1f")
             + " max=" + mx[ph];
     }
