@@ -3,10 +3,13 @@
 
 Checks the manifest, resources, EN/ES strings, settings, FIT fields, the Monkey
 C sources (forbidden APIs, bounded buffers, debug-only replay, the pieces of
-the TrueHRV receivers that must survive) and version consistency. It does not
-compile anything; `--build` additionally compiles a release .prg and checks
-that the replay code is not in it (needs the Connect IQ SDK and a key in
-$CONNECTIQ_KEY).
+the TrueHRV receivers that must survive), the DFA engine against
+research/dfa/SPEC.md (constants, reason and verdict codes, scale formulas, no
+allocation, recursion or unbounded loop in the hot path, one phase per tick),
+the unit-test data converter and version consistency. It does not compile
+anything; `--build` additionally compiles a release .prg and checks that
+neither the replay nor any test code is in it (needs the Connect IQ SDK and a
+key in $CONNECTIQ_KEY).
 
   python3 tests/verify_project.py [--build]
 """
@@ -16,9 +19,12 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import specconst  # noqa: E402  (the SPEC constant tables, as data)
 IQ = "{http://www.garmin.com/xml/connectiq}"
 ERRORS = []
 
@@ -248,7 +254,12 @@ def check_fit(en):
     names = [n for n, _, _ in mc]
     if len(set(names)) != len(names):
         fail("duplicate FIT field names")
-    expect = {"alpha1", "artifact_pct", "rr_ms", "rr_flag", "alpha1_avg", "time_below_vt1_s", "time_below_vt2_s", "valid_pct"}
+    expect = {"alpha1", "artifact_pct", "rr_ms", "rr_flag", "transitional", "alpha1_avg", "time_below_vt1_s",
+              "time_below_vt2_s", "valid_pct"}
+    if len(set(ids)) != len(ids) or len(set(xml_ids)) != len(xml_ids):
+        fail("FIT field ids are not unique")
+    if {n: t for n, _, t in mc}.get("transitional") != "UINT8":
+        fail("FIT field transitional must be UINT8")
     if set(names) != expect:
         fail(f"FIT field names {sorted(names)} differ from the documented set")
     for needle in (":count => Limits.RR_SLOTS", "MESG_TYPE_RECORD", "MESG_TYPE_SESSION"):
@@ -259,8 +270,20 @@ def check_fit(en):
         for n in names:
             if n not in doc:
                 fail(f"docs/FIT_FIELDS.md does not document {n}")
+        if "-1.0" not in doc:
+            fail("docs/FIT_FIELDS.md does not document the -1.0 sentinel")
     else:
         fail("docs/FIT_FIELDS.md missing")
+    wr = function_body(read("source/FitFields.mc"), "writeRecord") or ""
+    if "alpha1 as Float?" in read("source/FitFields.mc") or "null" in strip_mc(wr).replace("!= null", ""):
+        fail("FitFields.writeRecord must always write alpha1 and artifact_pct (sentinel, never skip setData)")
+    for needle in ("a.setData(alpha1)", "p.setData(artifactPct)", "t.setData(transitional)"):
+        if needle not in wr:
+            fail(f"FitFields.writeRecord lacks {needle}")
+    if "Limits.FIT_NONE" not in (function_body(read("source/Alpha1Field.mc"), "writeFit") or ""):
+        fail("Alpha1Field.writeFit must pass Limits.FIT_NONE for an invalid alpha1")
+    if not re.search(r"const FIT_NONE = -1\.0f;", read("source/Limits.mc")):
+        fail("Limits.FIT_NONE must be -1.0f")
 
 
 # --------------------------------------------------------------------------
@@ -275,6 +298,10 @@ def check_sources():
         "BleHrmReceiver.mc", "SensorManager.mc", "RrQueue.mc", "FitFields.mc",
         "Layouts.mc", "FieldState.mc", "Settings.mc", "ReplaySource.mc", "Limits.mc",
     }
+    # Tests and their data live outside source/, only test.jungle sees them.
+    stray = [n for n in files if "Harness" in n or "Vectors" in n or n.startswith("Tests")]
+    if stray:
+        fail(f"test code in source/: {stray}")
     if not required <= set(files):
         fail(f"missing source files: {sorted(required - set(files))}")
     for name, src in files.items():
@@ -322,21 +349,22 @@ def check_sources():
         if "try" not in body or "catch" not in body:
             fail(f"Alpha1Field.{fn} is not wrapped in try/catch")
     body = function_body(fld, "compute") or ""
-    for step in ("drainBeats", "checkStale", "_engine.tick", "refresh", "writeFit"):
+    for step in ("drainBeats", "checkStale", "engineTick", "refresh", "writeFit"):
         if step not in body:
             fail(f"compute() lacks {step}")
     if "Limits.RR_SLOTS" not in (function_body(fld, "drainBeats") or ""):
         fail("drainBeats() is not bounded by Limits.RR_SLOTS")
     ok("compute()/onUpdate() are guarded; the drain is bounded per call")
 
-    # Engine interface.
+    # Engine interface (the stub's, plus what the real engine adds).
     eng = files["Alpha1Engine.mc"]
-    if "STUB" not in eng:
-        fail("Alpha1Engine.mc is not marked as a STUB")
-    for m in ("addBeat", "addGap", "tick", "isValid", "getAlpha1", "getArtifactPct", "getBeatFlag", "reset"):
+    if re.search(r"\bSTUB\b", eng) or "NOT A DFA" in eng:
+        fail("Alpha1Engine.mc still says it is a stub")
+    for m in ("addBeat", "addGap", "tick", "isValid", "getReason", "getAlpha1", "getArtifactPct", "getBeatFlag",
+              "getTotalBeats", "isTransitional", "reset", "startEvaluation", "stepEvaluation"):
         if not re.search(r"public function " + m + r"\(", eng):
             fail(f"Alpha1Engine lacks {m}()")
-    ok("Alpha1Engine: interface present and marked STUB")
+    ok("Alpha1Engine: interface present")
 
     # TrueHRV receiver behaviour that must survive the adaptation.
     ant, ble, mgr = files["AntHrmReceiver.mc"], files["BleHrmReceiver.mc"], files["SensorManager.mc"]
@@ -376,7 +404,7 @@ def check_debug_only():
                 fail(f"{name}:{n + 1}: ReplaySource used outside a (:debug) member")
                 break
     fld = files["Alpha1Field.mc"]
-    for fn in ("initDebug", "replayActive", "replayStep", "debugLog", "speedOf"):
+    for fn in ("initDebug", "replayActive", "replayStep", "debugLog", "speedOf", "engineTick"):
         n_debug = len(re.findall(r"\(:debug\)\s*private function " + fn + r"\(", fld))
         n_rel = len(re.findall(r"\(:release\)\s*private function " + fn + r"\(", fld))
         if n_debug != 1 or n_rel != 1:
@@ -389,9 +417,222 @@ def check_debug_only():
         fail("build.sh --release must compile with -r and without debug.jungle")
     if not re.search(r'-e -o "\$IQ_PATH" -f monkey\.jungle -y "\$KEY_FILE" -r', build):
         fail("build.sh --export must be a release (-r) build without debug.jungle")
+    for rel in ("monkey.jungle", "debug.jungle", "scripts/build.sh"):
+        if "tests-mc" in read(rel) or "test.jungle" in read(rel):
+            fail(f"{rel} must not reference the tests")
     if "debug.jungle" not in build:
         fail("build.sh debug build must add debug.jungle")
     ok("ReplaySource is (:debug) only; release and export builds exclude it and debug.jungle")
+
+
+# --------------------------------------------------------------------------
+# the DFA engine against research/dfa/SPEC.md
+# --------------------------------------------------------------------------
+
+
+def f32(x):
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+def f32_hex(x):
+    return "%08x" % struct.unpack("<I", struct.pack("<f", x))[0]
+
+
+def functions(src):
+    """{name: body} of every function in a (comment-stripped) source."""
+    out = {}
+    for m in re.finditer(r"function\s+(\w+)\s*\(", src):
+        body = function_body(src[m.start():], m.group(1))
+        if body is not None:
+            out[m.group(1)] = body
+    return out
+
+
+# Every `while` of the engine and why it ends: any other one needs a review.
+ALLOWED_WHILES = {
+    "while (_pendN > LOOK)",       # classify() consumes >= 1 of at most LOOK + 1 pending
+    "while (j >= 0 && b[j] > v)",  # insertion sort over at most K elements
+    "while (n < _ringN)",          # at most CAP ring entries
+    "while (_scale <= last)",      # the scale index grows every pass, 13 passes at most
+}
+
+
+def module_consts(src, name):
+    body = re.search(r"module " + name + r" \{(.*?)\n\}", src, re.S).group(1)
+    return {n: int(v) for n, v in re.findall(r"const (\w+) = (\d+);", body)}
+
+
+def check_engine():
+    raw = read("source/Alpha1Engine.mc")
+    src = strip_mc(raw)
+    lim = strip_mc(read("source/Limits.mc"))
+    limits = dict(re.findall(r"const\s+(\w+)\s*=\s*(-?[\d.]+f?);", lim))
+
+    # 1. SPEC section 2: constants, weights, scale tables.
+    consts = {n: v.strip() for n, v in re.findall(r"static const (\w+) = ([^;\[]+);", src)}
+    spec = specconst.constants()
+    for name, (kind, value, hx) in spec.items():
+        got = consts.get(name)
+        if got is None:
+            fail(f"Alpha1Engine lacks the SPEC constant {name}")
+            continue
+        if got.startswith("Limits."):
+            got = limits.get(got[len("Limits."):], "?")
+        if kind == "int":
+            if got != str(value):
+                fail(f"Alpha1Engine.{name} = {got}, SPEC says {value}")
+        elif not got.endswith("f") or f32_hex(float(got[:-1])) != hx:
+            fail(f"Alpha1Engine.{name} = {got}, SPEC says {value} (0x{hx})")
+    wm = re.search(r"static const W = \[(.*?)\]", src, re.S)
+    ws = [w.strip() for w in wm.group(1).split(",")] if wm else []
+    table = specconst.weights()
+    if len(ws) != len(table):
+        fail(f"Alpha1Engine.W has {len(ws)} weights, SPEC has {len(table)}")
+    else:
+        for w, (n, _, hx, sxx, half) in zip(ws, table):
+            if not w.endswith("f") or f32_hex(float(w[:-1])) != hx:
+                fail(f"Alpha1Engine.W[{n}] = {w}, SPEC says 0x{hx}")
+            if f32(n * (n * n - 1) / 12.0) != sxx or (n - 1) * 0.5 != half:
+                fail(f"SXX/HALF of scale {n} differ from the SPEC")
+    for needle in ("(sc * (sc * sc - 1)).toFloat() / 12.0f", "(sc - 1).toFloat() * 0.5f",
+                   "private const SCALE_MIN = 4;"):
+        if needle not in src:
+            fail(f"Alpha1Engine lacks {needle!r} (SXX, HALF and SCALES of the SPEC)")
+    pairs = {"ENGINE_CAP": spec["CAP"][1], "ENGINE_K": spec["K"][1], "ENGINE_PEND": spec["LOOK"][1] + 1,
+             "ENGINE_PERIOD": 5, "GAP_MS": 3000}
+    for k, v in pairs.items():
+        if limits.get(k) != str(v):
+            fail(f"Limits.{k} = {limits.get(k)}, expected {v} (SPEC)")
+
+    # 2. verdict and reason codes.
+    text = read("research/dfa/SPEC.md")
+    codes = {n: int(v) for n, v in re.findall(r"`(\w+) = (\d)`", text[text.index("Códigos de marca"):][:600])}
+    flags = module_consts(src, "BeatFlag")
+    for n in ("OK", "MISSED", "EXTRA", "ECTOPIC", "OUTLIER", "DROPPED"):
+        if codes.get(n) != flags.get(n):
+            fail(f"BeatFlag.{n} = {flags.get(n)}, SPEC says {codes.get(n)}")
+    if flags.get("GAP") != 6:
+        fail("BeatFlag.GAP must be 6 (the marker after DROPPED = 5)")
+    reasons = module_consts(src, "Alpha1Reason")
+    gen = read("scripts/gen_test_data.py")
+    gen_reasons = dict(re.findall(r'"(\w+)": (\d)', re.search(r"REASONS = \{(.*?)\}", gen, re.S).group(1)))
+    names = {"OK": "ok", "WARMUP": "warmup", "FEW_BEATS": "few_beats", "ARTIFACTS": "artifacts", "BURST": "burst",
+             "DEGENERATE": "degenerate"}
+    for k, name in names.items():
+        if str(reasons.get(k)) != gen_reasons.get(name):
+            fail(f"Alpha1Reason.{k} = {reasons.get(k)} but the test converter encodes {name} as {gen_reasons.get(name)}")
+
+    # 3. the hot path: no allocation, no recursion, bounded loops.
+    hot = {n: b for n, b in functions(src).items() if n != "initialize"}
+    for n, b in hot.items():
+        if re.search(r"\bnew\b", b):
+            fail(f"Alpha1Engine.{n}() allocates (new)")
+        if re.search(r"=\s*[\[{]|\(\s*[\[{]|return\s*[\[{]", b):
+            fail(f"Alpha1Engine.{n}() builds an Array/Dictionary literal")
+        if re.search(r"\.(format|toString|toStringWithBase|substring|toCharArray)\(", b) or re.search(r'"" *\+|\+ *""', b):
+            fail(f"Alpha1Engine.{n}() builds a String")
+        if re.search(r"\.(add|addAll|remove|slice)\(", b):
+            fail(f"Alpha1Engine.{n}() grows or copies a container")
+        if "Math.pow" in b or "Math.sqrt" in b:
+            fail(f"Alpha1Engine.{n}() calls a Math function the SPEC does not use")
+        for w in re.findall(r"\bwhile\s*\(.*\)\s*\{", b):
+            if w.rstrip(" {") not in ALLOWED_WHILES:
+                fail(f"Alpha1Engine.{n}(): unreviewed loop {w!r}")
+        if re.search(r"for\s*\(\s*;|while\s*\(\s*true\s*\)", b):
+            fail(f"Alpha1Engine.{n}(): unbounded loop")
+    calls = {n: {m for m in hot if m != n and re.search(r"(?<![\w.])" + m + r"\s*\(", b)} for n, b in hot.items()}
+    selfcall = [n for n, b in hot.items() if re.search(r"(?<![\w.])" + n + r"\s*\(", b)]
+    if selfcall:
+        fail(f"recursion in Alpha1Engine: {selfcall}")
+    state = {}
+
+    def visit(n, path):
+        if state.get(n) == 2:
+            return
+        if state.get(n) == 1:
+            fail(f"recursion in Alpha1Engine: {' -> '.join(path + [n])}")
+            return
+        state[n] = 1
+        for m in calls[n]:
+            visit(m, path + [n])
+        state[n] = 2
+
+    for n in hot:
+        visit(n, [])
+
+    # 4. one phase per tick.
+    tick = hot.get("tick", "")
+    if (len(re.findall(r"\bstartEvaluation\(\)", tick)) != 1 or len(re.findall(r"\bstepEvaluation\(\)", tick)) != 1
+            or re.search(r"\b(for|while)\b", tick)):
+        fail("Alpha1Engine.tick() must run exactly one of startEvaluation()/stepEvaluation() and have no loop")
+    step = hot.get("stepEvaluation", "")
+    if (len(re.findall(r"\bsmoothnessPriors\(\)", step)) != 1 or len(re.findall(r"\bprofile\(\)", step)) != 1
+            or len(re.findall(r"\bscales\(", step)) != 3):
+        fail("stepEvaluation(): P1 = smoothnessPriors, P2 = profile + scales, P3 and P4 = scales")
+    fld = strip_mc(read("source/Alpha1Field.mc"))
+    comp = function_body(fld, "compute") or ""
+    if comp.count("engineTick()") != 1 or "startEvaluation" in comp or "stepEvaluation" in comp:
+        fail("compute() must call the engine only through engineTick() (one phase)")
+    for body in re.findall(r"function engineTick\(\)\s+as Void\s*\{(.*?)\n    \}", fld, re.S):
+        if body.count("_engine.tick()") != 1:
+            fail("engineTick() must call _engine.tick() exactly once")
+
+    # 5. the placeholder asterisk and the stub's thresholds are gone.
+    if "ART_WARN_PCT" in read("source/Layouts.mc") or '+ "*"' in read("source/Layouts.mc"):
+        fail("Layouts.mc still has the placeholder artifact asterisk")
+    for stub in ("MAX_ARTIFACT_PCT", "MIN_BEATS", "ENGINE_WINDOW", "MIN_RR_MS"):
+        if stub in raw or stub in lim:
+            fail(f"stub leftover: {stub}")
+    ok(f"engine: SPEC constants, weights, scale formulas and codes match; no allocation, recursion or unbounded "
+       f"loop in {len(hot)} functions; tick() = one phase; placeholders gone")
+
+
+def check_test_data():
+    vecs = [f for f in os.listdir(os.path.join(ROOT, "research/dfa/vectors")) if f.endswith(".json")]
+    if len(vecs) != 18:
+        fail(f"research/dfa/vectors has {len(vecs)} vectors, expected 18")
+    if "tests-mc/generated/" not in read(".gitignore"):
+        fail(".gitignore must ignore tests-mc/generated/")
+    tracked = subprocess.run(["git", "-C", ROOT, "ls-files", "tests-mc"], capture_output=True, text=True).stdout.split()
+    if any("generated" in t for t in tracked):
+        fail(f"generated test data is tracked: {tracked}")
+    tj = read("test.jungle")
+    for needle in ("tests-mc/source", "tests-mc/generated/source", "tests-mc/generated/resources"):
+        if needle not in tj:
+            fail(f"test.jungle lacks {needle}")
+    # The converter is reproducible (two runs, same bytes) and covers every
+    # vector. The stream needs numpy: checked when numpy is there.
+    try:
+        import numpy  # noqa: F401
+        extra = []
+    except ImportError:
+        extra = ["--no-stream"]
+    with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+        blobs = []
+        for d in (a, b):
+            r = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "scripts/gen_test_data.py"), "--out", d] + extra,
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                fail("gen_test_data.py failed: " + (r.stdout + r.stderr)[-400:])
+                return
+            blob = {}
+            for dp, _, fs in os.walk(d):
+                for f in fs:
+                    with open(os.path.join(dp, f), "rb") as fh:
+                        blob[os.path.relpath(os.path.join(dp, f), d)] = fh.read()
+            blobs.append(blob)
+    if blobs[0] != blobs[1]:
+        fail("gen_test_data.py is not reproducible (two runs differ)")
+    jd = [n for n in blobs[0] if n.startswith("resources/jsondata/V")]
+    if len(jd) != 18:
+        fail(f"the converter wrote {len(jd)} vector resources, expected 18")
+    mc = blobs[0]["source/Vectors.mc"].decode()
+    if len(re.findall(r"function t_vec_", mc)) != 18 or "t_spec_constants" not in mc:
+        fail("generated Vectors.mc lacks the 18 vector tests or the SPEC constants test")
+    if not extra and "t_stream_10min" not in mc:
+        fail("generated Vectors.mc lacks the stream test")
+    ok("test data: 18 vectors converted reproducibly" + ("" if extra else " (+ the 10 min stream)")
+       + "; generated data ignored by git; only test.jungle sees tests-mc")
 
 
 def check_keys_not_committed():
@@ -442,10 +683,11 @@ def check_build():
         fail("release build failed:\n" + out.stdout[-800:] + out.stderr[-400:])
         return
     prg = open(os.path.join(ROOT, "bin/TrueAlpha1-fenix7pro-release.prg"), "rb").read()
-    for sym in (b"ReplaySource", b"debugReplay", b"A1DBG"):
+    for sym in (b"ReplaySource", b"debugReplay", b"A1DBG", b"debugScenario", b"Harness", b"A1VEC", b"Vectors",
+                b"t_vec_", b"LN_X"):
         if sym in prg:
             fail(f"release .prg contains {sym.decode()}")
-    ok(f"release .prg builds ({len(prg)} bytes) without the replay code")
+    ok(f"release .prg builds ({len(prg)} bytes) without the replay or test code")
 
 
 def main():
@@ -454,6 +696,8 @@ def main():
     check_icons_and_images()
     check_fit(en)
     check_sources()
+    check_engine()
+    check_test_data()
     check_debug_only()
     check_keys_not_committed()
     check_versions(version)
