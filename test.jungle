@@ -1,0 +1,7 @@
+# Unit tests of the DFA engine (scripts/run_tests.sh): the app sources plus
+# tests-mc/ and the data scripts/gen_test_data.py generates there. Standalone
+# on purpose: monkey.jungle and debug.jungle never mention tests-mc, so
+# neither the release nor the debug build contains a test.
+project.manifest = manifest.xml
+base.sourcePath = source;tests-mc/source;tests-mc/generated/source
+base.resourcePath = resources;resources-debug;tests-mc/generated/resources
