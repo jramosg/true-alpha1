@@ -66,8 +66,11 @@ def slope_weights(scales=SCALES):
 W64 = slope_weights()
 
 
+MS_MIN = 1e-6     # ms^2; F^2(n) below this -> degenerate window (SPEC 7)
+
+
 def alpha_from_f2(f2, scales=SCALES):
-    if not np.all(np.isfinite(f2)) or np.any(f2 <= 0):
+    if not np.all(np.isfinite(f2)) or np.any(f2 <= MS_MIN):
         return float("nan")
     w = slope_weights(scales)
     return float(0.5 * np.dot(w, np.log(f2)))

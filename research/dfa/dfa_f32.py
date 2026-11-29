@@ -33,7 +33,8 @@ N_MIN = 100
 ART_MAX_PCT = f32(3.0)
 RUN_MAX = 9
 CAP = 480
-MU = f32(250000.0)             # lambda^2, lambda = 500
+MU = f32(250000.0)
+MS_MIN = f32(1e-6)             # ms^2, degenerate-window floor             # lambda^2, lambda = 500
 SCALES = tuple(range(4, 17))
 
 # slope weights w_n = (ln n - mean) / sum (ln n - mean)^2, computed in
@@ -73,6 +74,7 @@ class Alpha1F32:
         self.l1 = np.zeros(CAP, dtype=np.float32)
         self.u = np.zeros(CAP, dtype=np.float32)
         self.raw_flags = []               # test/diagnostic only
+        self.out_log = []                 # test/diagnostic only
         self.reset()
 
     # ------------------------------------------------------------ state
@@ -122,6 +124,7 @@ class Alpha1F32:
         return [self.ref[i] for i in range(self.ref_n)]
 
     def _append_out(self, v, flag):
+        self.out_log.append((f32(v), flag))
         self.ring[self.ring_head] = v
         self.rflag[self.ring_head] = flag
         self.ring_head = (self.ring_head + 1) % CAP
@@ -281,7 +284,7 @@ class Alpha1F32:
             return None, "degenerate", n, art
         return a, "ok", n, art
 
-    def alpha_of_x(self, n):
+    def alpha_of_x(self, n, sp=True):
         o = self.ops
         x = self.x
         # step E1: mean and centring
@@ -296,8 +299,12 @@ class Alpha1F32:
             o.div += 1
         # step E2: smoothness priors, pentadiagonal LDL' factorisation
         dd, l1 = self.dd, self.l1
+        if not sp:
+            n_sp = 0
+        else:
+            n_sp = n
         one = f32(1.0)
-        for i in range(n):
+        for i in range(n_sp):
             if i == 0 or i == n - 1:
                 a = f32(one + MU)
             elif i == 1 or i == n - 2:
@@ -322,7 +329,7 @@ class Alpha1F32:
             l1[i] = f32(bi / di)
         # forward substitution L u = x (x is still needed at the end)
         u = self.u
-        for i in range(n):
+        for i in range(n_sp):
             ui = x[i]
             if i >= 1:
                 ui = f32(ui - f32(l1[i - 1] * u[i - 1]))
@@ -331,16 +338,16 @@ class Alpha1F32:
             u[i] = ui
         # backward substitution L' t = D^-1 u, detrended = x - t
         # t is written into u (u[i] is no longer needed once t[i] is made)
-        for i in range(n - 1, -1, -1):
+        for i in range(n_sp - 1, -1, -1):
             ti = f32(u[i] / dd[i])
             if i + 1 < n:
                 ti = f32(ti - f32(l1[i] * u[i + 1]))
             if i + 2 < n:
                 ti = f32(ti - f32(f32(MU / dd[i]) * u[i + 2]))
             u[i] = ti
-        for i in range(n):
+        for i in range(n_sp):
             x[i] = f32(x[i] - u[i])
-        if o:
+        if o and sp:
             # per element (interior rows, constants A*/B* precomputed):
             # factor 6 mul 3 sub 3 div; forward 2 mul 2 sub 1 div;
             # backward 2 mul 2 sub 2 div; final 1 sub
@@ -390,7 +397,7 @@ class Alpha1F32:
                 o.add += nb * sc * 5 + nb * 2
                 o.mul += nb * sc * 2 + nb
                 o.div += nb * 2 + 1
-            if not ms > 0:
+            if not ms > MS_MIN:
                 return None
             acc = f32(acc + f32(W[k] * ln32(ms)))
             if o:
