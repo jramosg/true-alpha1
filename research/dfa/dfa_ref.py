@@ -379,6 +379,8 @@ class Gate:
     ART_MAX_PCT = 3.0     # show only if flagged corrected beats < 3 %
     RUN_MAX = 9           # show only if longest flagged run <= 9
     CAP = 480             # ring capacity (beats)
+    TRANS_BLOCK_MS = 10000.0  # transitional marker: block length (ms)
+    TRANS_REL = 0.10      # flag if (max-min block HR) >= 0.10 * mean HR
 
 
 class Pipeline:
@@ -430,7 +432,36 @@ class Pipeline:
             n += 1
         return self.vals[len(self.vals) - n:], self.flags[len(self.flags) - n:]
 
+    def transitional(self, x):
+        """SPEC.md section 5.1: block mean HR over the window (oldest first),
+        blocks of TRANS_BLOCK_MS of corrected RR, last partial block kept if
+        >= half a block; flag if (max - min) >= TRANS_REL * mean HR."""
+        g = self.g
+        hi, lo = None, None
+        acc, cnt, tot_t, tot_n = 0.0, 0, 0.0, 0
+        for v in x:
+            acc += v
+            cnt += 1
+            if acc >= g.TRANS_BLOCK_MS:
+                hr = 60000.0 * cnt / acc
+                hi = hr if hi is None else max(hi, hr)
+                lo = hr if lo is None else min(lo, hr)
+                tot_t += acc
+                tot_n += cnt
+                acc, cnt = 0.0, 0
+        if acc >= 0.5 * g.TRANS_BLOCK_MS:
+            hr = 60000.0 * cnt / acc
+            hi = hr if hi is None else max(hi, hr)
+            lo = hr if lo is None else min(lo, hr)
+        if hi is None:
+            return False
+        tot_t += acc
+        tot_n += cnt
+        mean = 60000.0 * tot_n / tot_t
+        return (hi - lo) >= g.TRANS_REL * mean
+
     def evaluate(self):
+        """Returns (alpha_or_None, reason, n, art_pct, transitional)."""
         g = self.g
         x, f = self.window()
         n = len(x)
@@ -440,19 +471,20 @@ class Pipeline:
         for v in f:
             run = run + 1 if v != F_OK else 0
             best = max(best, run)
+        tr = self.transitional(x)
         if self.elapsed < g.W_MS:
-            return None, "warmup", n, art
+            return None, "warmup", n, art, tr
         if n < g.N_MIN:
-            return None, "few_beats", n, art
+            return None, "few_beats", n, art, tr
         if art >= g.ART_MAX_PCT:
-            return None, "artifacts", n, art
+            return None, "artifacts", n, art, tr
         if best > g.RUN_MAX:
-            return None, "burst", n, art
+            return None, "burst", n, art, tr
         a = dfa_alpha1(x, both_ends=self.both_ends,
                        sp_lambda=self.sp_lambda)
         if not math.isfinite(a):
-            return None, "degenerate", n, art
-        return a, "ok", n, art
+            return None, "degenerate", n, art, tr
+        return a, "ok", n, art, tr
 
 
 # ------------------------------------------ offline strategies (a,b,c,e)

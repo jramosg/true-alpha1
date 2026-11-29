@@ -3809,7 +3809,8 @@
     "n": 264,
     "art_pct": 3.7878787517547607,
     "art_pct_hex": "0x40726c9b",
-    "show": false
+    "show": false,
+    "transitional": true
    },
    {
     "after_beat": 330,
@@ -3817,7 +3818,8 @@
     "n": 265,
     "art_pct": 3.7735848426818848,
     "art_pct_hex": "0x4071826a",
-    "show": false
+    "show": false,
+    "transitional": true
    },
    {
     "after_beat": 360,
@@ -3825,7 +3827,8 @@
     "n": 266,
     "art_pct": 3.7593984603881836,
     "art_pct_hex": "0x407099fc",
-    "show": false
+    "show": false,
+    "transitional": true
    },
    {
     "after_beat": 390,
@@ -3834,6 +3837,7 @@
     "art_pct": 0.7490636706352234,
     "art_pct_hex": "0x3f3fc2a3",
     "show": true,
+    "transitional": true,
     "alpha1": 0.9472301006317139,
     "alpha1_hex": "0x3f727dac",
     "alpha1_f64": 0.9484015964614959
@@ -3845,6 +3849,7 @@
     "art_pct": 0.3802281320095062,
     "art_pct_hex": "0x3ec2ad43",
     "show": true,
+    "transitional": true,
     "alpha1": 0.8287150859832764,
     "alpha1_hex": "0x3f5426ac",
     "alpha1_f64": 0.8270778268184092
@@ -3856,6 +3861,7 @@
     "art_pct": 0.3937007784843445,
     "art_pct_hex": "0x3ec99326",
     "show": true,
+    "transitional": true,
     "alpha1": 0.7565401196479797,
     "alpha1_hex": "0x3f41ac9d",
     "alpha1_f64": 0.7570766355102884
@@ -3867,6 +3873,7 @@
     "art_pct": 0.4032258093357086,
     "art_pct_hex": "0x3ece739d",
     "show": true,
+    "transitional": true,
     "alpha1": 0.7779049277305603,
     "alpha1_hex": "0x3f4724c7",
     "alpha1_f64": 0.7786287790689614
@@ -3878,6 +3885,7 @@
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
     "show": true,
+    "transitional": false,
     "alpha1": 0.8118923902511597,
     "alpha1_hex": "0x3f4fd82e",
     "alpha1_f64": 0.8114666421627823
@@ -3889,6 +3897,7 @@
     "art_pct": 1.6460905075073242,
     "art_pct_hex": "0x3fd2b318",
     "show": true,
+    "transitional": false,
     "alpha1": 0.7084257006645203,
     "alpha1_hex": "0x3f355b63",
     "alpha1_f64": 0.7083394549222023
@@ -3900,6 +3909,7 @@
     "art_pct": 1.659751057624817,
     "art_pct_hex": "0x3fd472b9",
     "show": true,
+    "transitional": false,
     "alpha1": 0.6689945459365845,
     "alpha1_hex": "0x3f2b433a",
     "alpha1_f64": 0.6690218333014231
@@ -3911,6 +3921,7 @@
     "art_pct": 2.0746889114379883,
     "art_pct_hex": "0x4004c7b4",
     "show": true,
+    "transitional": false,
     "alpha1": 0.6655747890472412,
     "alpha1_hex": "0x3f2a631c",
     "alpha1_f64": 0.6655128296250749
@@ -3922,6 +3933,7 @@
     "art_pct": 2.0833332538604736,
     "art_pct_hex": "0x40055555",
     "show": true,
+    "transitional": false,
     "alpha1": 0.6838957667350769,
     "alpha1_hex": "0x3f2f13cb",
     "alpha1_f64": 0.6839364879787424

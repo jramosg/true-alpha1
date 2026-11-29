@@ -3147,6 +3147,7 @@
     "art_pct": 1.9417475461959839,
     "art_pct_hex": "0x3ff88b2f",
     "show": true,
+    "transitional": false,
     "alpha1": 0.7046362161636353,
     "alpha1_hex": "0x3f34630a",
     "alpha1_f64": 0.704644543463001
@@ -3158,6 +3159,7 @@
     "art_pct": 1.618122935295105,
     "art_pct_hex": "0x3fcf1ea7",
     "show": true,
+    "transitional": false,
     "alpha1": 0.7048754692077637,
     "alpha1_hex": "0x3f3472b8",
     "alpha1_f64": 0.704843134532235
@@ -3169,6 +3171,7 @@
     "art_pct": 1.6129032373428345,
     "art_pct_hex": "0x3fce739d",
     "show": true,
+    "transitional": false,
     "alpha1": 0.6672563552856445,
     "alpha1_hex": "0x3f2ad150",
     "alpha1_f64": 0.6672884891004287
@@ -3180,6 +3183,7 @@
     "art_pct": 1.6129032373428345,
     "art_pct_hex": "0x3fce739d",
     "show": true,
+    "transitional": false,
     "alpha1": 0.6921153664588928,
     "alpha1_hex": "0x3f312e79",
     "alpha1_f64": 0.6921221023467281
@@ -3191,6 +3195,7 @@
     "art_pct": 1.2903225421905518,
     "art_pct_hex": "0x3fa5294a",
     "show": true,
+    "transitional": false,
     "alpha1": 0.7182802557945251,
     "alpha1_hex": "0x3f37e137",
     "alpha1_f64": 0.7182976830569663
@@ -3202,6 +3207,7 @@
     "art_pct": 1.2903225421905518,
     "art_pct_hex": "0x3fa5294a",
     "show": true,
+    "transitional": false,
     "alpha1": 0.732569694519043,
     "alpha1_hex": "0x3f3b89b0",
     "alpha1_f64": 0.7325771342583347
@@ -3213,6 +3219,7 @@
     "art_pct": 0.9677419066429138,
     "art_pct_hex": "0x3f77bdef",
     "show": true,
+    "transitional": false,
     "alpha1": 0.7548882961273193,
     "alpha1_hex": "0x3f41405c",
     "alpha1_f64": 0.754891216893668
@@ -3224,6 +3231,7 @@
     "art_pct": 0.32258063554763794,
     "art_pct_hex": "0x3ea5294a",
     "show": true,
+    "transitional": false,
     "alpha1": 0.7859091758728027,
     "alpha1_hex": "0x3f493158",
     "alpha1_f64": 0.7858811037667398
@@ -3235,6 +3243,7 @@
     "art_pct": 0.6451612710952759,
     "art_pct_hex": "0x3f25294a",
     "show": true,
+    "transitional": false,
     "alpha1": 0.7949460744857788,
     "alpha1_hex": "0x3f4b8196",
     "alpha1_f64": 0.7949001686613214

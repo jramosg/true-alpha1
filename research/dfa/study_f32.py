@@ -129,7 +129,7 @@ def _stream(seed):
             a = p.evaluate()
             b = q.evaluate()
             n_eval += 1
-            if a[1] != b[1] or a[2] != b[2]:
+            if a[1] != b[1] or a[2] != b[2] or a[4] != b[4]:
                 gate_diff += 1
             elif a[0] is not None:
                 n_ok += 1
@@ -153,8 +153,8 @@ def streaming(out):
     nok = sum(r[3] for r in res)
     fe = sum(1 for r in res if r[4])
     ve = sum(1 for r in res if r[5])
-    out(f"evaluations: {ne}; with a number in both: {nok}; gate/N "
-        f"disagreements: {gd}")
+    out(f"evaluations: {ne}; with a number in both: {nok}; gate/N/"
+        f"transitional disagreements: {gd}")
     out(f"max |alpha_f64 - alpha_f32| over shown values: {worst:.2e}")
     out(f"series with identical per-beat flags: {fe}/{len(res)}; with "
         f"corrected values equal after rounding f64->f32: {ve}/{len(res)}")

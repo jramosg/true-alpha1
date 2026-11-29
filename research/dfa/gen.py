@@ -85,6 +85,8 @@ def scaling_noise(rng, n, a):
 def hr_profile(kind, t_s, hr0, rng):
     """Heart-rate trajectory in bpm at times t_s (seconds)."""
     t = np.asarray(t_s, float)
+    if callable(kind):            # parametric offset in bpm (transitional)
+        return hr0 + kind(t)
     if kind == "steady":
         return np.full_like(t, hr0)
     if kind == "ramp":            # incremental test: +0.1 bpm/s
@@ -111,7 +113,8 @@ def hr_profile(kind, t_s, hr0, rng):
 
 
 def make_rr(rng, duration_s, hr0, alpha, sd_frac, kind="steady",
-            rsa_ms=0.0, resp_hz=0.5, quantize=True, hr_max=230.0):
+            rsa_ms=0.0, resp_hz=0.5, quantize=True, hr_max=230.0,
+            full=False):
     """Clean RR series (ms) of about duration_s seconds.
 
     RR_i = 60000/HR(t_i) + rsa_ms*sin(2 pi f_resp t_i) + sd*noise_i, where
@@ -131,7 +134,8 @@ def make_rr(rng, duration_s, hr0, alpha, sd_frac, kind="steady",
                                      + phase0) + sd * noise)
         base = rr
     t_end = np.cumsum(rr)
-    rr = rr[:int(np.searchsorted(t_end, duration_s * 1000.0)) + 1]
+    if not full:      # full=True keeps all n beats (beat-aligned pairing)
+        rr = rr[:int(np.searchsorted(t_end, duration_s * 1000.0)) + 1]
     if quantize:
         rr = np.round(rr / TICK_MS) * TICK_MS
     return rr

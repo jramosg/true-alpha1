@@ -32,6 +32,9 @@ W_MS = f32(120000.0)
 N_MIN = 100
 ART_MAX_PCT = f32(3.0)
 RUN_MAX = 9
+TRANS_BLOCK_MS = f32(10000.0)
+TRANS_HALF_MS = f32(5000.0)
+TRANS_REL = f32(0.10)
 CAP = 480
 MU = f32(250000.0)
 MS_MIN = f32(1e-6)             # ms^2, degenerate-window floor             # lambda^2, lambda = 500
@@ -243,7 +246,7 @@ class Alpha1F32:
     # ------------------------------------------------------ evaluation
     def snapshot(self):
         """Copy the window (newest beats with cumulative sum <= W_MS) into
-        x[0..N-1], oldest first. Returns (N, flagged, max_run)."""
+        x[0..N-1], oldest first. Returns (N, flagged, max_run, trans)."""
         acc = f32(0)
         n = 0
         while n < self.ring_n:
@@ -255,9 +258,17 @@ class Alpha1F32:
             n += 1
         nf = 0
         run = best = 0
+        # transitional marker state (O(1))
+        bt = f32(0)
+        bc = 0
+        tt = f32(0)
+        tc = 0
+        hi = f32(-1)
+        lo = f32(1e9)
         for j in range(n):
             idx = (self.ring_head - n + j) % CAP
-            self.x[j] = self.ring[idx]
+            v = self.ring[idx]
+            self.x[j] = v
             if self.rflag[idx] != OK:
                 nf += 1
                 run += 1
@@ -265,24 +276,48 @@ class Alpha1F32:
                     best = run
             else:
                 run = 0
-        return n, nf, best
+            bt = f32(bt + v)
+            bc += 1
+            if bt >= TRANS_BLOCK_MS:
+                hr = f32(f32(f32(60000.0) * f32(bc)) / bt)
+                if hr > hi:
+                    hi = hr
+                if hr < lo:
+                    lo = hr
+                tt = f32(tt + bt)
+                tc += bc
+                bt = f32(0)
+                bc = 0
+        if bt >= TRANS_HALF_MS:
+            hr = f32(f32(f32(60000.0) * f32(bc)) / bt)
+            if hr > hi:
+                hi = hr
+            if hr < lo:
+                lo = hr
+        trans = False
+        if hi >= f32(0):
+            tt = f32(tt + bt)
+            tc += bc
+            mean = f32(f32(f32(60000.0) * f32(tc)) / tt)
+            trans = bool(f32(hi - lo) >= f32(TRANS_REL * mean))
+        return n, nf, best, trans
 
     def evaluate(self):
-        """Returns (alpha or None, reason, N, art_pct)."""
-        n, nf, best = self.snapshot()
+        """Returns (alpha or None, reason, N, art_pct, transitional)."""
+        n, nf, best, tr = self.snapshot()
         art = f32(f32(f32(100.0) * f32(nf)) / f32(n)) if n else f32(100.0)
         if not self.full:
-            return None, "warmup", n, art
+            return None, "warmup", n, art, tr
         if n < N_MIN:
-            return None, "few_beats", n, art
+            return None, "few_beats", n, art, tr
         if art >= ART_MAX_PCT:
-            return None, "artifacts", n, art
+            return None, "artifacts", n, art, tr
         if best > RUN_MAX:
-            return None, "burst", n, art
+            return None, "burst", n, art, tr
         a = self.alpha_of_x(n)
         if a is None:
-            return None, "degenerate", n, art
-        return a, "ok", n, art
+            return None, "degenerate", n, art, tr
+        return a, "ok", n, art, tr
 
     def alpha_of_x(self, n, sp=True):
         o = self.ops

@@ -28,8 +28,18 @@ justifican cada constante están en `REPORT.md`; este documento solo dice **qué
 Entrada desde los receptores de TrueHRV: `rrMs = (ticks.toFloat() * 1000.0f) / 1024.0f` (exacto en `Float` para
 `ticks < 16777`). Los vectores dan `rr_ticks` y `rr_ms`; ambos deben coincidir.
 
-Salida de cada evaluación: `(show, alpha1, reason, n, artPct)`. `reason` en `{ok, warmup, few_beats, artifacts, burst,
-degenerate}`. Si `show == false` la pantalla muestra `--`. El valor mostrado es el de la última evaluación completada.
+Salida de cada evaluación: `(show, alpha1, reason, n, artPct, transitional)`. `reason` en `{ok, warmup, few_beats,
+artifacts, burst, degenerate}`. Si `show == false` la pantalla muestra `--`. El valor mostrado es el de la última
+evaluación completada. `transitional` (sección 5.1) **no oculta** el valor: lo califica (marcador en pantalla) y se
+escribe como booleano por registro en el FIT; solo tiene significado cuando `show == true`.
+
+**Rango de uso evaluado.** El detector (sección 4) y la puerta (sección 5) se ajustaron y evaluaron solo con FC media de
+carrera: 110–185 lpm en desarrollo, 100–195 lpm en *held-out* y 100–190 lpm en el estudio de cambios de FC
+(`REPORT.md`, sección 5). Por debajo de ~100 lpm (calentamiento, caminar, pausas) no está validado: en los registros
+reales en reposo (FC media 46–50 lpm, RSA con DE ≈ 8 % del RR) el detector marcó en falso hasta 18 de 86 latidos limpios.
+Esas ventanas superan el 3 % de artefactos y el campo muestra `--`, lo cual es aceptable pero significa que **el campo
+puede quedarse en `--` por debajo de ese rango**. Límite conocido (candidato v0.2): los latidos ectópicos con
+prematuridad del 10–15 % quedan dentro de la tolerancia mínima `TAU_MIN = 0.15` y no se detectan.
 
 ## 2. Constantes
 
@@ -53,6 +63,9 @@ degenerate}`. Si `show == false` la pantalla muestra `--`. El valor mostrado es 
 | `N_MIN` | `100` | latidos mínimos en la ventana |
 | `ART_MAX_PCT` | `3.0f` | se muestra solo si `artPct < 3.0` |
 | `RUN_MAX` | `9` | se muestra solo si la racha máxima de latidos marcados `<= 9` |
+| `TRANS_BLOCK_MS` | `10000.0f` | marcador de transición: bloques de 10 s de RR corregido |
+| `TRANS_HALF_MS` | `5000.0f` | el último bloque parcial cuenta si dura `>= 5 s` |
+| `TRANS_REL` | `0.10f` (`0x3dcccccd`) | transición si `max - min` de la FC por bloque `>= 0.10 *` FC media |
 | `MU` | `250000.0f` | `lambda^2`, `lambda = 500` (smoothness priors) |
 | `MS_MIN` | `1.0e-6f` (`0x358637bd`) | `F^2(n)` mínimo; por debajo, ventana degenerada |
 | `A_END`, `A_NEAR`, `A_MID` | `250001.0f`, `1250001.0f`, `1500001.0f` | diagonal de `I + MU*D2'D2` |
@@ -95,6 +108,7 @@ mediana o conservado sin referencia), `DROPPED = 5` (latido bruto pendiente desc
 | `elapsed`, `full` | `Float`, `Boolean` | 1 |
 | `x[CAP]` (instantánea / perfil), `d[CAP]`, `l1[CAP]`, `u[CAP]` | `Float[]` | 4 × 480 |
 | fase de evaluación, `n`, `nf`, `run`, acumulador `accAlpha` | `Number`, `Float` | |
+| marcador (solo durante P0): `bt`, `tt`, `hi`, `lo` (`Float`); `bc`, `tc` (`Number`); `transitional` (`Boolean`) | | 7 |
 
 ## 4. Proceso por latido
 
@@ -212,6 +226,37 @@ for j in 0..n-1:                               // del más viejo al más nuevo
 artPct = (n > 0) ? ((100.0f * nf.toFloat()) / n.toFloat()) : 100.0f
 ```
 
+### 5.1 Marcador de transición (mismo bucle de P0, del más viejo al más nuevo)
+
+Se calcula en el mismo recorrido que copia `x[j]` (estado O(1), ~`n` sumas y comparaciones más ~12 divisiones):
+
+```
+bt = 0.0f; bc = 0; tt = 0.0f; tc = 0; hi = -1.0f; lo = 1.0e9f
+para cada latido v de la ventana (j = 0..n-1, tras x[j] = v):
+    bt = bt + v; bc += 1
+    if (bt >= TRANS_BLOCK_MS) {
+        hr = (60000.0f * bc.toFloat()) / bt
+        if (hr > hi) { hi = hr; }  if (hr < lo) { lo = hr; }
+        tt = tt + bt; tc += bc; bt = 0.0f; bc = 0
+    }
+if (bt >= TRANS_HALF_MS) {                       // último bloque parcial
+    hr = (60000.0f * bc.toFloat()) / bt
+    if (hr > hi) { hi = hr; }  if (hr < lo) { lo = hr; }
+}
+transitional = false
+if (hi >= 0.0f) {
+    tt = tt + bt; tc += bc
+    mean = (60000.0f * tc.toFloat()) / tt
+    transitional = ((hi - lo) >= (TRANS_REL * mean))
+}
+```
+
+El marcador se calcula para toda ventana, pero se independiza de la puerta: no cambia `show`, `reason` ni `alpha1`. En
+pantalla, si `show && transitional`, se muestra el valor con un marcador de texto (p. ej. `~`) además del color; en el
+FIT se escribe `transitional` (booleano por registro, valor de la última evaluación). Regla y umbral elegidos solo en el
+conjunto de desarrollo (`results/transitional.txt`): en *held-out*, sensibilidad 91.1 % para ventanas cuyo alpha1 se
+desvía más de 0.10 por el cambio de FC y 3.8 % de marcas en ventanas estables o de rampa lenta.
+
 Puerta, en este orden (la primera que se cumple da la razón):
 
 1. `!full` → `warmup` (aún no hay 120 s de RR corregido desde el último `markGap`).
@@ -310,7 +355,7 @@ la evaluación se siguen añadiendo al anillo (la instantánea `x` es independie
 
 | Fase | Trabajo | Operaciones `Float` aprox. para `n = 440` |
 |---|---|---:|
-| P0 (`startEvaluation`) | instantánea, `artPct`, puerta 1-4, E1 | ~1 300 |
+| P0 (`startEvaluation`) | instantánea, `artPct`, marcador de transición (5.1), puerta 1-4, E1 | ~1 800 |
 | P1 | E2 (SP completo) | ~10 600 |
 | P2 | E3 + escalas 4..7 | ~13 600 |
 | P3 | escalas 8..11 | ~12 300 |
@@ -332,7 +377,7 @@ fuese excesiva, `d`, `l1` y `u` pueden alojarse en un único `Array` de `3*CAP`.
 
 | Comparación | Tolerancia |
 |---|---|
-| Marcas por latido bruto, valores corregidos y sus marcas, `n`, `reason`, `artPct` | idénticos (bit a bit) |
+| Marcas por latido bruto, valores corregidos y sus marcas, `n`, `reason`, `artPct`, `transitional` | idénticos (bit a bit) |
 | `alpha1` Monkey C vs `dfa_f32.py` (vectores) | `abs <= 1e-4` (bit a bit si `Math.ln` es correctamente redondeado) |
 | `alpha1` `dfa_f32.py` vs `dfa_ref.py` (`float64`) cuando las marcas coinciden | `abs <= 5e-3` (máximo observado `1.6e-3` en 2 000 ventanas) |
 
@@ -340,4 +385,5 @@ Formato de `vectors/*.json`: `input.rr_ticks`, `input.rr_ms`, `input.mark_gap_be
 añadir ese latido, índice desde 0), `input.evaluate_after_beat` (evaluar de forma completa y síncrona tras añadir ese
 latido); `expected.raw_flags` (uno por latido bruto), `expected.corrected_hex` / `corrected_flags` (todos los latidos
 corregidos emitidos desde el inicio, en orden, incluidos los anteriores a un hueco), `expected.evaluations[]` con
-`reason`, `n`, `art_pct_hex`, `show` y, si hay número, `alpha1_hex` y `alpha1_f64`.
+`reason`, `n`, `art_pct_hex`, `show`, `transitional` y, si hay número, `alpha1_hex` y `alpha1_f64`. El marcador
+`transitional` debe coincidir exactamente. Los vectores 17 (sprint, marcado) y 18 (estable, no marcado) lo ejercitan.

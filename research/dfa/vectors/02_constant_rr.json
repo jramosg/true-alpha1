@@ -1813,7 +1813,8 @@
     "n": 240,
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
-    "show": false
+    "show": false,
+    "transitional": false
    },
    {
     "after_beat": 299,
@@ -1821,7 +1822,8 @@
     "n": 240,
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
-    "show": false
+    "show": false,
+    "transitional": false
    }
   ]
  },

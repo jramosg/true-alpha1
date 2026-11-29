@@ -94,7 +94,7 @@ def t_f32_random():
 def t_vectors():
     files = sorted(glob.glob(os.path.join(os.path.dirname(HERE), "vectors",
                                           "*.json")))
-    check(len(files) >= 12, f"{len(files)} vectors present (>= 12)")
+    check(len(files) >= 18, f"{len(files)} vectors present (>= 18)")
     for path in files:
         v = json.load(open(path))
         inp, exp = v["input"], v["expected"]
@@ -117,10 +117,11 @@ def t_vectors():
             p.add_beat(float(x))
             if i in evs:
                 e64.append(p.evaluate())
-        for (i, a, reason, n, art), e, r64 in zip(ev, exp["evaluations"],
-                                                  e64):
+        for (i, a, reason, n, art, tr), e, r64 in zip(
+                ev, exp["evaluations"], e64):
             ok &= (i == e["after_beat"] and reason == e["reason"]
-                   and n == e["n"] and hex32(art) == e["art_pct_hex"])
+                   and n == e["n"] and hex32(art) == e["art_pct_hex"]
+                   and tr == e["transitional"] and tr == r64[4])
             ok &= reason == r64[1] and n == r64[2]
             if a is not None:
                 ok &= hex32(a) == e["alpha1_hex"]

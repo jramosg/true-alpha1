@@ -1350,7 +1350,8 @@
     "n": 89,
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
-    "show": false
+    "show": false,
+    "transitional": false
    },
    {
     "after_beat": 120,
@@ -1358,7 +1359,8 @@
     "n": 88,
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
-    "show": false
+    "show": false,
+    "transitional": false
    },
    {
     "after_beat": 140,
@@ -1366,7 +1368,8 @@
     "n": 88,
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
-    "show": false
+    "show": false,
+    "transitional": false
    },
    {
     "after_beat": 160,
@@ -1374,7 +1377,8 @@
     "n": 87,
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
-    "show": false
+    "show": false,
+    "transitional": false
    },
    {
     "after_beat": 180,
@@ -1382,7 +1386,8 @@
     "n": 87,
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
-    "show": false
+    "show": false,
+    "transitional": false
    },
    {
     "after_beat": 200,
@@ -1390,7 +1395,8 @@
     "n": 87,
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
-    "show": false
+    "show": false,
+    "transitional": false
    },
    {
     "after_beat": 220,
@@ -1398,7 +1404,8 @@
     "n": 88,
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
-    "show": false
+    "show": false,
+    "transitional": false
    }
   ]
  },

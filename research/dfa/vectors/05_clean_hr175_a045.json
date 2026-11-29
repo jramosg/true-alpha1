@@ -3525,6 +3525,7 @@
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
     "show": true,
+    "transitional": false,
     "alpha1": 0.350426584482193,
     "alpha1_hex": "0x3eb36b1d",
     "alpha1_f64": 0.3504388147517862
@@ -3536,6 +3537,7 @@
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
     "show": true,
+    "transitional": false,
     "alpha1": 0.38542208075523376,
     "alpha1_hex": "0x3ec5560b",
     "alpha1_f64": 0.3854223119642718
@@ -3547,6 +3549,7 @@
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
     "show": true,
+    "transitional": false,
     "alpha1": 0.36491164565086365,
     "alpha1_hex": "0x3ebad5b3",
     "alpha1_f64": 0.3649114344053693
@@ -3558,6 +3561,7 @@
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
     "show": true,
+    "transitional": false,
     "alpha1": 0.38563963770866394,
     "alpha1_hex": "0x3ec5728f",
     "alpha1_f64": 0.3856418642373579
@@ -3569,6 +3573,7 @@
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
     "show": true,
+    "transitional": false,
     "alpha1": 0.3819488286972046,
     "alpha1_hex": "0x3ec38ecc",
     "alpha1_f64": 0.381984742193846
@@ -3580,6 +3585,7 @@
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
     "show": true,
+    "transitional": false,
     "alpha1": 0.3588021695613861,
     "alpha1_hex": "0x3eb7b4eb",
     "alpha1_f64": 0.35880289872927323
@@ -3591,6 +3597,7 @@
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
     "show": true,
+    "transitional": false,
     "alpha1": 0.3657885491847992,
     "alpha1_hex": "0x3ebb48a3",
     "alpha1_f64": 0.36578554065444907
@@ -3602,6 +3609,7 @@
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
     "show": true,
+    "transitional": false,
     "alpha1": 0.4051656723022461,
     "alpha1_hex": "0x3ecf71e0",
     "alpha1_f64": 0.4051702772969492
@@ -3613,6 +3621,7 @@
     "art_pct": 0.0,
     "art_pct_hex": "0x00000000",
     "show": true,
+    "transitional": false,
     "alpha1": 0.4063698351383209,
     "alpha1_hex": "0x3ed00fb5",
     "alpha1_f64": 0.40636028538435826

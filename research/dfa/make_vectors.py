@@ -34,7 +34,8 @@ def ms_of(ticks):
                        np.float32(1024.0)) for t in ticks]
 
 
-def build(name, desc, ticks, eval_after, gaps=(), expect_reason=None):
+def build(name, desc, ticks, eval_after, gaps=(), expect_reason=None,
+          expect_trans=None):
     rr = ms_of(ticks)
     q, ev32 = F.run_vector(rr, eval_after, gaps)
     p = D.Pipeline()
@@ -48,11 +49,13 @@ def build(name, desc, ticks, eval_after, gaps=(), expect_reason=None):
             ev64.append(p.evaluate())
     assert p.all_raw_flags() == q.raw_flags, name
     evals = []
-    for (i, a, reason, n, art), (a64, r64, n64, _) in zip(ev32, ev64):
+    for (i, a, reason, n, art, tr), (a64, r64, n64, _, tr64) in zip(ev32,
+                                                                    ev64):
         assert reason == r64 and n == n64, (name, i, reason, r64, n, n64)
+        assert tr == tr64, (name, i, tr, tr64)
         e = {"after_beat": i, "reason": reason, "n": n,
              "art_pct": float(art), "art_pct_hex": hex32(art),
-             "show": reason == "ok"}
+             "show": reason == "ok", "transitional": bool(tr)}
         if a is not None:
             assert abs(float(a) - a64) <= TOL_F64, (name, i, a, a64)
             e.update(alpha1=float(a), alpha1_hex=hex32(a),
@@ -61,6 +64,9 @@ def build(name, desc, ticks, eval_after, gaps=(), expect_reason=None):
     if expect_reason:
         got = [e["reason"] for e in evals]
         assert expect_reason in got, (name, got)
+    if expect_trans is not None:
+        shown = [e["transitional"] for e in evals if e["show"]]
+        assert shown and all(t == expect_trans for t in shown), (name, shown)
     vec = {
         "name": name, "description": desc,
         "input": {"rr_ticks": ticks, "rr_ms": [float(v) for v in rr],
@@ -88,6 +94,17 @@ def synth(seed, dur, hr, a, sd=0.02, kind="steady", rsa=0.0, resp=0.5,
     if rate:
         rr, _, _ = G.inject(rng, rr, rate, mix or G.MIX_DEV)
     return ticks_of(rr)
+
+
+def sprint_offset(t):
+    """+40 bpm sprint from 120 s to 145 s (tau 6 s on, 30 s off)."""
+    out = np.zeros_like(t)
+    on = (t >= 120) & (t < 145)
+    out[on] = 40.0 * (1 - np.exp(-(t[on] - 120) / 6.0))
+    pk = 40.0 * (1 - np.exp(-25 / 6.0))
+    post = t >= 145
+    out[post] = pk * np.exp(-(t[post] - 145) / 30.0)
+    return out
 
 
 def every(n_beats, step, start):
@@ -150,6 +167,18 @@ def main():
     t[340] = 2560                                    # 2500 ms
     out.append(build("16_hard_limits", "values outside 240..2000 ms",
                      t, every(len(t), 25, 320)))
+    t = synth(25, 200, 140, 0.8, kind=lambda tt: sprint_offset(tt))
+    n = len(t)
+    out.append(build("17_sprint_transitional",
+                     "+40 bpm sprint at 120-145 s: value shown, flagged "
+                     "transitional", t, [n - 60, n - 30, n - 1],
+                     expect_reason="ok", expect_trans=True))
+    t = synth(26, 200, 140, 0.8)
+    n = len(t)
+    out.append(build("18_steady_not_transitional",
+                     "steady HR 140: value shown, not transitional", t,
+                     [n - 60, n - 30, n - 1], expect_reason="ok",
+                     expect_trans=False))
     print(f"{len(out)} vectors written to {VEC}")
     for v in out:
         ev = v["expected"]["evaluations"]

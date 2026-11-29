@@ -11,7 +11,8 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STEPS = ["study_estimator.py", "study_artifacts.py", "study_f32.py",
+STEPS = ["study_estimator.py", "study_artifacts.py",
+         "study_transitional.py", "study_f32.py",
          "make_vectors.py", os.path.join("tests", "test_dfa.py")]
 
 
