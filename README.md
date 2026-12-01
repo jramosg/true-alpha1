@@ -20,14 +20,17 @@ files):
 
 | Size | Content |
 |------|---------|
-| Small | alpha1, large, coloured, with the zone marker or the reason it is not valid |
-| Medium | alpha1 + heart rate + pace (or speed) |
-| Large | medium + artifact %, strap battery and a 10-minute sparkline of alpha1 with the VT1 / VT2 lines |
+| Small | alpha1, large, coloured, with the zone marker + trend arrow, or the reason it is not valid |
+| Medium | alpha1 + heart rate + pace (or speed, or lap average pace) |
+| Large | medium + artifact %, live lap alpha1 (or strap battery on connect / ≤ 20 %) and a 10-minute sparkline of alpha1 with the VT1 / VT2 lines |
 
 Colour: alpha1 at or above VT1 (0.75) green, between VT2 (0.50) and VT1 amber,
 below VT2 red, grey `--` when not valid. Colour is never the only cue: the zone
 is also printed (`AER`, `TRN`, `ANA`), with a `~` suffix when a sharp heart-rate
-change inside the 120 s window may have inflated alpha1 (`transitional`).
+change inside the 120 s window may have inflated alpha1 (`transitional`), and a
+vector trend arrow (`↑` / `→` / `↓`) over recent valid evaluations. Optional
+haptic vibration alerts (*Off / Below VT1 / Below VT1 and VT2*) fire only after
+3 consecutive non-transitional evaluations below threshold, with hysteresis.
 
 When alpha1 is not valid the field shows `--` and the reason (`Searching`,
 `No RR data`, `Warm-up`, `Gap`, `No signal`, `Artifacts`, `Low HR`, `Flat RR`);
@@ -93,19 +96,22 @@ an RR interval first and stopping the other), `ANT+ only`, or `BLE only`.
    your phone.
 
 Settings (Garmin Connect app / Connect IQ): sensor mode, ANT+ strap, BLE strap,
-VT1 and VT2 thresholds, pace or speed, heart-rate source (strap falling back to
-watch, or watch), and whether to write raw RR to the FIT. English and Spanish.
+VT1 and VT2 thresholds, pace / speed / lap average pace, heart-rate source
+(strap falling back to watch, or watch), haptic zone alerts, and whether to
+write raw RR to the FIT. English and Spanish.
 
 ## FIT file
 
-Per second (RECORD): `alpha1` (`-1.0` when invalid), `artifact_pct` (`-1.0`
-when window empty), `transitional` (`0`/`1`), and raw `rr_ms[6]` + `rr_flag[6]`
-with the engine's causal verdict (`OK`, `MISSED`, `EXTRA`, `ECTOPIC`, `OUTLIER`,
-`DROPPED`, `GAP`). Per session (SESSION, flushed periodically and on
-`onTimerStop()`): `alpha1_avg`, `time_below_vt1_s`, `time_below_vt2_s`,
-`valid_pct`. Names, ids, sentinel convention and the array scheme are in
-[docs/FIT_FIELDS.md](docs/FIT_FIELDS.md). The ids and names are not meant to
-be compatible with Intervals.icu or any other service.
+11 developer fields: per second (`RECORD`), `alpha1` (`-1.0` when invalid),
+`artifact_pct` (`-1.0` when window empty), `transitional` (`0`/`1`), and raw
+`rr_ms[6]` + `rr_flag[6]` with the engine's causal verdict (`OK`, `MISSED`,
+`EXTRA`, `ECTOPIC`, `OUTLIER`, `DROPPED`, `GAP`). Per session (`SESSION`,
+flushed periodically and on `onTimerStop()`): `alpha1_avg`, `time_below_vt1_s`,
+`time_below_vt2_s`, `valid_pct`. Per lap (`LAP`, discarding the first 120 s of
+each lap so previous-lap beats never contaminate a step test or block):
+`lap_alpha1_avg` and `lap_alpha1_end`. Names, ids, sentinel convention and the
+array scheme are in [docs/FIT_FIELDS.md](docs/FIT_FIELDS.md). The ids and
+names are not meant to be compatible with Intervals.icu or any other service.
 
 ## Devices
 
@@ -122,11 +128,11 @@ handheld GPS units are out of scope in v0.1.0.
 * Ectopic beats with 10–15 % prematurity fall below the minimum threshold and
   are not detected. Sharp HR changes inflate alpha1 for ~2 min (flagged with
   `~`, not corrected).
-* No respiration rate, power, readiness, automatic threshold detection, or
-  lap-isolated metrics in v0.1.0 (see
-  [docs/FUTURE_IMPROVEMENTS.md](docs/FUTURE_IMPROVEMENTS.md)).
-* Further reading: [docs/METHODS.md](docs/METHODS.md) (Monkey C engine vs
-  `SPEC.md`), [docs/VALIDATION.md](docs/VALIDATION.md) (test evidence and
+* No respiration rate, power, readiness, or automatic threshold detection in
+  v0.1.0 (see [docs/FUTURE_IMPROVEMENTS.md](docs/FUTURE_IMPROVEMENTS.md)).
+* Further reading: [docs/STORE_LISTING.md](docs/STORE_LISTING.md) (Connect IQ
+  Store copy & comparison), [docs/METHODS.md](docs/METHODS.md) (Monkey C engine
+  vs `SPEC.md`), [docs/VALIDATION.md](docs/VALIDATION.md) (test evidence and
   10-phase watchdog design), [docs/FIT_FIELDS.md](docs/FIT_FIELDS.md),
   [research/dfa/REPORT.md](research/dfa/REPORT.md).
 

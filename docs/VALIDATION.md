@@ -58,8 +58,8 @@ Con la misma sonda de repeticiones en el simulador, cada fase soporta ahora entr
 
 `python3 tests/verify_project.py --build` comprueba:
 - `manifest.xml` (`datafield`, `minApiLevel="3.2.0"`, 93 productos sincronizados con `scripts/gen_products.py --check`, permisos `Ant`, `BluetoothLowEnergy`, `FitContributor`).
-- Consistencia de 57 cadenas EN/ES, 9 propiedades y ajustes, y los 9 campos FIT (`0..8`) con centinela `Limits.FIT_NONE = -1.0f`.
-- Invariantes de código: contenedores fijos dimensionados por `Limits`, sin APIs prohibidas (`Toybox.Sensor`, `Toybox.Timer`, `Toybox.Attention`, `Array.add`), `compute()`/`onUpdate()`/`onTimerStop()` protegidos, sin reservas, cadenas ni recursión en las 44 funciones de `Alpha1Engine`.
+- Consistencia de cadenas EN/ES, 10 propiedades y ajustes, y los 11 campos FIT (`0..10`, incluidos `lap_alpha1_avg` y `lap_alpha1_end`) con centinela `Limits.FIT_NONE = -1.0f`.
+- Invariantes de código: contenedores fijos dimensionados por `Limits`, sin APIs prohibidas (`Toybox.Sensor`, `Toybox.Timer`, `Array.add`), `Toybox.Attention` protegido con `Attention has :vibrate`, `compute()`/`onUpdate()`/`onTimerLap()`/`onTimerStop()` protegidos, sin reservas, cadenas ni recursión en las 44 funciones de `Alpha1Engine`.
 - Exclusión de `ReplaySource` (`(:debug)`) y de `tests-mc/` en la compilación *release*: el `.prg` compilado con `-r` no contiene ninguno de los símbolos de depuración o test, y `scripts/build.sh --export` genera `bin/TrueAlpha1.iq` para los 93 productos (139 compilaciones de dispositivo).
 
 ## 7. Lista de verificación pendiente en reloj real
@@ -67,4 +67,4 @@ Con la misma sonda de repeticiones en el simulador, cada fase soporta ahora entr
 1. **Coexistencia ANT+:** comprobar si el *data field* abre un canal ANT+ libre mientras el reloj mantiene emparejada de forma nativa la misma banda pectoral.
 2. **Rendimiento y *watchdog* en CPU real:** confirmar cero saltos o errores en carrera real (y valorar si en v0.1.x se puede bajar `ENGINE_PERIOD` de 10 s a 5 s).
 3. **Ciclo de `compute()` en segundo plano:** verificar si el firmware sigue llamando a `compute()` cuando el corredor cambia a otra pantalla de datos.
-4. **Salida FIT en hardware y Garmin Connect:** inspeccionar el `.fit` de una carrera real (tamaño con `rr_ms[6]`/`rr_flag[6]`, cierre exacto en `Alpha1Field.onTimerStop()` [Alpha1Field.mc:86-91], y representación del centinela `-1.0` en la gráfica de Garmin Connect).
+4. **Salida FIT en hardware y Garmin Connect:** inspeccionar el `.fit` de una carrera real (tamaño con `rr_ms[6]`/`rr_flag[6]`, cierre exacto en `Alpha1Field.onTimerStop()` [Alpha1Field.mc:156-161], parciales en `Alpha1Field.onTimerLap()` [Alpha1Field.mc:141-154], y representación del centinela `-1.0` en la gráfica de Garmin Connect).

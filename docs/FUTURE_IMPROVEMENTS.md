@@ -45,24 +45,11 @@ Antes de añadir funciones nuevas, el mayor salto de valor está en cerrar las i
 
 ## 3. Experiencia en carrera y dispositivos soportados
 
-1. **Alertas hápticas / sonoras con histéresis:**
-   - Permitir avisos por vibración (`Attention.vibrate`) cuando $\alpha_1$ baje de VT1 o VT2 durante $N$ evaluaciones válidas consecutivas **y no transitorias** (`!transitional`). Permite hacer rodajes en Zona 2 real sin ir mirando la muñeca.
-2. **Métricas por vuelta (`MESG_TYPE_LAP`) sin contaminación de la vuelta previa + tramo final (`lap_alpha1_end`):**
-   - **El problema de una media ingenua:** como cada $\alpha_1$ mira 120 s hacia atrás, durante los primeros 120 s de una vuelta nueva el valor mezcla latidos de la vuelta anterior y además sufre la inflación por transición de FC al cambiar de ritmo.
-   - **Diseño propuesto (solo 2–3 campos FIT para respetar el presupuesto de Connect IQ):**
-     - **Descartar siempre `t_lap < 120 s`:** ninguna evaluación cuyos 120 s pisen la vuelta anterior entra en las estadísticas de la vuelta (si una vuelta dura < 120 s, ej. series cortas de 400 m, escribe el centinela `-1.0`).
-     - **`lap_alpha1_end` (últimos 60 s de evaluaciones válidas y `!transitional`):** un anillo fijo de 6 `Float`s (a 1 evaluación cada 10 s, cubre los latidos de `[T - 180 s, T]`, exigiendo p. ej. ≥ 3 muestras limpias con `t_lap >= 120 s`). En tests escalonados (4–6 min por escalón) o series largas clava el régimen estacionario del escalón con menor varianza que mirar solo el último punto (`DE ≈ 0.064`).
-     - **`lap_alpha1_avg` (media limpia desde `t_lap >= 120 s`) y `lap_valid_pct`:** en tiradas o bloques largos a ritmo constante (10–20 min), comparar `lap_alpha1_end` frente a `lap_alpha1_avg` revela directamente la deriva fractal interna del bloque.
-   - **Detalle de implementación en Connect IQ:** `onTimerLap()` se dispara *después* de que el firmware congele el registro `LAP`, por lo que `setData()` debe actualizarse en cada evaluación durante la vuelta y resetearse a `-1.0` dentro de `onTimerLap()`.
-   - **Nota sobre distancia, tiempo y ritmo medio en el `.fit`:** no hace falta crearlos como campos de desarrollador porque el firmware de Garmin ya los escribe nativamente en cada fila `LAP`; nuestros campos `lap_alpha1_*` aparecen adjuntos en esa misma fila de parciales.
-3. **Modo pantalla completa (`Large`) autosuficiente (Distancia, Tiempo y Ritmo medio de vuelta en vivo):**
-   - **Problema actual:** si el corredor usa `TrueAlpha1` en un hueco pequeño (`S`), ya ve distancia y ritmo medio en los campos nativos vecinos de Garmin. Pero si lo pone a **pantalla completa (`L`)** para llevar la gráfica *sparkline* de 10 min, pierde el resto de métricas de carrera y la segunda fila (`[st.artifactText, st.batteryText]` en `Layouts.drawL`) gasta espacio permanente en `% artefactos` (que ya sabemos `< 3 %` si hay valor) y `% batería` (estática durante horas).
-   - **Propuesta:**
-     - Calcular en `Alpha1Field` la **distancia de vuelta**, **tiempo de vuelta** y **ritmo medio de vuelta** restando `info.elapsedDistance` e `info.timerTime` respecto al inicio del *lap* guardado en `onTimerLap()` (4 enteros de estado).
-     - Añadir ajuste para elegir entre **Ritmo actual / Ritmo medio vuelta / Distancia** en los slots secundarios (`M` y `L`).
-     - En `drawL`, mostrar batería de la banda solo al conectar (primeros 20 s) o si baja del `20 %`, y dedicar esa segunda fila a contexto útil de entrenamiento: p. ej. `Distancia (total o lap) | Tiempo lap | α1 lap`, convirtiendo el modo `L` en una pantalla única completa para rodajes Z2, series o tests incrementales sin tocar botones.
-4. **Flecha de tendencia e indicador de deriva:**
-   - Al ser una ventana móvil de 120 s, añadir una micro-flecha (`↑` / `→` / `↓`) calculada sobre las últimas 3–4 evaluaciones ayuda a anticipar cuándo se va a cruzar VT1 antes de pasarse de intensidad.
+1. ~~**Alertas hápticas / sonoras con histéresis:**~~ *(implementado en v0.1.0: alertas por vibración `alertMode` con 3 evaluaciones consecutivas `!transitional`, histéresis y pausa mínima).*
+2. ~~**Métricas por vuelta (`MESG_TYPE_LAP`) sin contaminación de la vuelta previa (`lap_alpha1_avg` y `lap_alpha1_end`):**~~ *(implementado en v0.1.0 descartando `t_lap < 120 s`).*
+3. **Modo pantalla completa (`Large`) ampliado (Distancia y Tiempo de vuelta en vivo):**
+   - El ritmo medio de vuelta (`Lap avg pace`) y el `α1` de vuelta en la fila secundaria (`Lap 0.82`, cediendo sitio a la batería al conectar o si baja de `20 %`) ya están disponibles en v0.1.0; queda para v0.2 añadir distancia/tiempo de vuelta dedicados si se desea sustituir la vista actual.
+4. ~~**Flecha de tendencia:**~~ *(implementado en v0.1.0 junto al marcador de zona).*
 5. **Soporte para ciclocomputadores Garmin Edge y Potencia (W):**
    - En ciclismo la banda pectoral sufre mucho menos ruido mecánico que corriendo, por lo que DFA $\alpha_1$ funciona especialmente bien. Añadir los productos Edge al `manifest.xml` y ofrecer **Potencia (W / W medios 3 s)** como métrica secundaria alternativa al ritmo/velocidad abriría el campo a ciclismo y triatlón.
 6. **Optimización de RAM para relojes de 64 KB (e incluso 32 KB):**

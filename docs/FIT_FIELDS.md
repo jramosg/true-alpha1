@@ -1,12 +1,12 @@
 # Campos FIT de desarrollador
 
-TrueAlpha1 escribe nueve campos de desarrollador (FitContributor) en el FIT de
+TrueAlpha1 escribe once campos de desarrollador (FitContributor) en el FIT de
 la actividad. Los ids y los nombres están definidos en
 `source/FitFields.mc` y deben coincidir con
 `resources/fitcontributions/fitcontributions.xml` (lo comprueba
 `tests/verify_project.py`).
 
-Los ids (0 a 8, únicos) y los nombres **no están pensados para ser compatibles con
+Los ids (0 a 10, únicos) y los nombres **no están pensados para ser compatibles con
 Intervals.icu** ni con ninguna otra plataforma: no hay un acuerdo publicado
 sobre ellos y esta versión no se ha probado con ninguna. Quien quiera
 reprocesar una actividad debe leer los campos de desarrollador por nombre
@@ -49,6 +49,18 @@ campos no se crean entonces y el reloj escribe menos datos.
 | 6  | `time_below_vt2_s` | UINT32 | s      | Segundos válidos con alfa1 por debajo de VT2 (por defecto 0,50). |
 | 7  | `valid_pct`        | FLOAT  | %      | Segundos con alfa1 válido sobre los segundos con el cronómetro en marcha. |
 
+## LAP (una vez por vuelta; descartados los primeros 120 s de cada vuelta)
+
+| id | nombre           | tipo  | unidad | contenido |
+|----|------------------|-------|--------|-----------|
+| 9  | `lap_alpha1_avg` | FLOAT | -      | Media limpia de alfa1 con `t_lap >= 120 s` (`-1.0` si la vuelta dura menos o no tuvo evaluaciones válidas). |
+| 10 | `lap_alpha1_end` | FLOAT | -      | Media de las últimas 6 evaluaciones válidas no transitorias (`!transitional`) con `t_lap >= 120 s` (requiere ≥ 3 muestras; `-1.0` si no hay suficientes). |
+
+Descartar `t_lap < 120 s` evita que los latidos de la vuelta anterior contaminen
+el valor de una vuelta nueva (ideal para tests escalonados o bloques a ritmo constante).
+`onTimerLap()` reinicia los contadores y vuelve a escribir `-1.0` hasta que
+transcurran 120 s de la nueva vuelta.
+
 ## Arrays: qué dice el SDK y qué se hace
 
 La documentación del SDK 9.3.0 (`DataField.createField`) admite arrays con la
@@ -80,4 +92,5 @@ de una actividad de dos horas.
 Un campo de datos solo puede añadir campos de desarrollador a los mensajes
 RECORD, LAP y SESSION de la actividad que registra el propio reloj
 (`MESG_TYPE_*`); no crea sesiones ni controla la actividad. Los datos se
-escriben mientras el cronómetro corre. TrueAlpha1 no usa LAP.
+escriben mientras el cronómetro corre, y `onTimerStop()` actualiza por última
+vez los campos SESSION al parar o guardar.

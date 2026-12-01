@@ -43,16 +43,24 @@ a strap.
   engine constants and structure against the SPEC.
 - FIT developer fields: `alpha1` and `artifact_pct` (both `-1.0` when there is
   no value, written every second), `transitional`, raw `rr_ms[6]` and
-  `rr_flag[6]` per second (with the engine's verdict for each beat), and
+  `rr_flag[6]` per second (with the engine's verdict for each beat),
   `alpha1_avg`, `time_below_vt1_s`, `time_below_vt2_s`, `valid_pct` for the
-  session (see `docs/FIT_FIELDS.md`).
+  session, and clean `LAP` metrics (`lap_alpha1_avg`, `lap_alpha1_end`,
+  discarding the first 120 s of each lap so previous-lap beats do not
+  contaminate step tests or intervals) (see `docs/FIT_FIELDS.md`).
 - Settings: sensor mode (auto/ANT+/BLE), ANT+ strap (any/last/fixed id), BLE
-  strap (closest/last), VT1 (0.75) and VT2 (0.50), pace or speed, HR source,
-  write raw RR to the FIT. English and Spanish.
+  strap (closest/last), VT1 (0.75) and VT2 (0.50), pace / speed / lap average
+  pace, HR source, haptic zone alerts (`Off` / `Below VT1` / `Below VT1 and
+  VT2` with 3-eval non-transitional hysteresis), write raw RR to the FIT.
+  English and Spanish.
+- Live vector trend arrow (`↑`/`→`/`↓`) next to the zone marker and live lap
+  `alpha1` readout in the Large layout (with strap battery surfaced on connect
+  and `<= 20 %`).
 - Real-watch reliability hardening: automatic BLE recovery/re-scan on GATT or
   pairing failures (`dropDeviceAndRescan`, profile failure retry), queue/stage
   cleanup on `onTimerReset()`, final FIT session flush on `onTimerStop()`, and
   tiny-slot sparkline guard.
+- Garmin Connect IQ Store listing in English and Spanish (`docs/STORE_LISTING.md`).
 - Debug-only `ReplaySource` (synthetic RR: AR(1) noise, HR ramp or steady,
   artifacts, a signal gap; six scenarios with a pre-roll into the engine, one
   per screen state) so the field runs in the simulator without a strap. It is
