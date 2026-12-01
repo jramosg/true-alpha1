@@ -32,4 +32,16 @@ module Limits {
     const ENGINE_PERIOD = 10;
     // No beat for this long = a signal gap (SPEC section 1, GAP_S).
     const GAP_MS = 3000;
+
+    // Trend indicator: last TREND_N valid evaluations (~40 s).
+    const TREND_N = 4;
+    // Lap metrics: discard the first 120 s of each lap so previous-lap beats
+    // never contaminate lap alpha1; keep the last LAP_END_N clean evaluations.
+    const LAP_SETTLE_S = 120;
+    const LAP_END_N = 6;
+    const LAP_END_MIN = 3;
+    // Haptic zone alerts: consecutive non-transitional evaluations below
+    // threshold before vibrating, and cooldown between alerts.
+    const ALERT_CONSEC = 3;
+    const ALERT_COOLDOWN_S = 60;
 }

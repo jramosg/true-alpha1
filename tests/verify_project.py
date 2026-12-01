@@ -255,14 +255,14 @@ def check_fit(en):
     if len(set(names)) != len(names):
         fail("duplicate FIT field names")
     expect = {"alpha1", "artifact_pct", "rr_ms", "rr_flag", "transitional", "alpha1_avg", "time_below_vt1_s",
-              "time_below_vt2_s", "valid_pct"}
+              "time_below_vt2_s", "valid_pct", "lap_alpha1_avg", "lap_alpha1_end"}
     if len(set(ids)) != len(ids) or len(set(xml_ids)) != len(xml_ids):
         fail("FIT field ids are not unique")
     if {n: t for n, _, t in mc}.get("transitional") != "UINT8":
         fail("FIT field transitional must be UINT8")
     if set(names) != expect:
         fail(f"FIT field names {sorted(names)} differ from the documented set")
-    for needle in (":count => Limits.RR_SLOTS", "MESG_TYPE_RECORD", "MESG_TYPE_SESSION"):
+    for needle in (":count => Limits.RR_SLOTS", "MESG_TYPE_RECORD", "MESG_TYPE_SESSION", "MESG_TYPE_LAP"):
         if needle not in src:
             fail(f"FitFields.mc: missing {needle}")
     if exists("docs/FIT_FIELDS.md"):
@@ -320,9 +320,11 @@ def check_sources():
         if "Toybox.Sensor" in src or "registerSensorDataListener" in src:
             fail(f"{name}: Toybox.Sensor / registerSensorDataListener is not allowed in a data field")
         for bad in ("startDeviceScan", "encodeBase64", "Toybox.Communications", "Toybox.Position",
-                    "Toybox.ActivityRecording", "Toybox.Timer", "Toybox.Attention"):
+                    "Toybox.ActivityRecording", "Toybox.Timer"):
             if bad in src:
                 fail(f"{name}: unexpected {bad}")
+        if "Toybox.Attention" in src and "Attention has :vibrate" not in src:
+            fail(f"{name}: Toybox.Attention must be guarded with 'Attention has :vibrate'")
         if re.search(r"\bconst\s+var\b", code):
             fail(f"{name}: invalid 'const var'")
         if re.search(r"\.(add|addAll|remove)\(", code):
@@ -664,6 +666,8 @@ def check_trace_tags():
             if not any(w in lines[a - 1] for w in names):
                 fail(f"{doc}: tag `{tok}` [{f}:{a}] points at a line that does not mention it: {lines[a - 1].strip()!r}")
             n += 1
+    if not exists("docs/STORE_LISTING.md"):
+        fail("docs/STORE_LISTING.md missing")
     ok(f"docs: {n} trace tags point at the code they name")
 
 

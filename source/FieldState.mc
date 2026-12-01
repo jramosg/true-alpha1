@@ -6,6 +6,7 @@ class FieldState {
     // Strings loaded once.
     public var sBattery as String = "";
     public var sArtifacts as String = "";
+    public var sLap as String = "";
     public var sZoneAer as String = "";
     public var sZoneTrn as String = "";
     public var sZoneAna as String = "";
@@ -35,6 +36,10 @@ class FieldState {
     public var paceText as String = "--:--";
     public var paceUnit as String = "";
     public var batteryText as String = "";
+    public var lapText as String = "";
+    public var row2RightText as String = "";
+    // Trend over recent valid evaluations: -2 unknown, -1 down, 0 steady, 1 up.
+    public var trend as Number = -2;
     public var vt1 as Float = 0.75f;
     public var vt2 as Float = 0.50f;
 

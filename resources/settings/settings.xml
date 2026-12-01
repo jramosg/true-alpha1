@@ -33,12 +33,20 @@
             <settingConfig type="list">
                 <listEntry value="0">@Strings.SetShowPace</listEntry>
                 <listEntry value="1">@Strings.SetShowSpeed</listEntry>
+                <listEntry value="2">@Strings.SetShowLapPace</listEntry>
             </settingConfig>
         </setting>
         <setting propertyKey="@Properties.hrSource" title="@Strings.SetHrSource">
             <settingConfig type="list">
                 <listEntry value="0">@Strings.SetHrStrap</listEntry>
                 <listEntry value="1">@Strings.SetHrWatch</listEntry>
+            </settingConfig>
+        </setting>
+        <setting propertyKey="@Properties.alertMode" title="@Strings.SetAlertMode">
+            <settingConfig type="list">
+                <listEntry value="0">@Strings.SetAlertOff</listEntry>
+                <listEntry value="1">@Strings.SetAlertVt1</listEntry>
+                <listEntry value="2">@Strings.SetAlertVt1Vt2</listEntry>
             </settingConfig>
         </setting>
         <setting propertyKey="@Properties.writeFitRr" title="@Strings.SetWriteRr">

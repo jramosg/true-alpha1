@@ -15,6 +15,8 @@ import Toybox.WatchUi;
 //   8 transitional  UINT8           1 = valid alpha1 over a sharp HR change
 // SESSION (written once at the end, refreshed every few seconds):
 //   4 alpha1_avg, 5 time_below_vt1_s, 6 time_below_vt2_s, 7 valid_pct
+// LAP (written once t_lap >= 120 s, reset on onTimerLap()):
+//   9 lap_alpha1_avg, 10 lap_alpha1_end
 //
 // alpha1 and artifact_pct are written every second, with the sentinel when
 // there is no value: the firmware may repeat the last value of a field that
@@ -34,6 +36,8 @@ class FitFields {
     private var _belowVt1 as FitContributor.Field? = null;
     private var _belowVt2 as FitContributor.Field? = null;
     private var _validPct as FitContributor.Field? = null;
+    private var _lapAvg as FitContributor.Field? = null;
+    private var _lapEnd as FitContributor.Field? = null;
 
     private var _rrBuf as Array<Number> =
         new [Limits.RR_SLOTS] as Array<Number>;
@@ -50,6 +54,7 @@ class FitFields {
         try {
             var rec = { :mesgType => FitContributor.MESG_TYPE_RECORD };
             var ses = { :mesgType => FitContributor.MESG_TYPE_SESSION };
+            var lap = { :mesgType => FitContributor.MESG_TYPE_LAP };
             _alpha1 = field.createField("alpha1", 0,
                 FitContributor.DATA_TYPE_FLOAT, rec);
             _artifact = field.createField("artifact_pct", 1,
@@ -82,6 +87,11 @@ class FitFields {
                 FitContributor.DATA_TYPE_FLOAT,
                 { :mesgType => FitContributor.MESG_TYPE_SESSION,
                   :units => "%" });
+            _lapAvg = field.createField("lap_alpha1_avg", 9,
+                FitContributor.DATA_TYPE_FLOAT, lap);
+            _lapEnd = field.createField("lap_alpha1_end", 10,
+                FitContributor.DATA_TYPE_FLOAT, lap);
+            writeLap(Limits.FIT_NONE, Limits.FIT_NONE);
         } catch (ex) {
             _failures += 1;
         }
@@ -90,7 +100,7 @@ class FitFields {
     // For the debug log: "fields created / calls that threw".
     public function summary() as String {
         var made = [_alpha1, _artifact, _rr, _flag, _trans, _avg, _belowVt1,
-                    _belowVt2, _validPct];
+                    _belowVt2, _validPct, _lapAvg, _lapEnd];
         var n = 0;
         for (var i = 0; i < made.size(); i += 1) {
             n += (made[i] != null) ? 1 : 0;
@@ -162,6 +172,21 @@ class FitFields {
                 b1.setData(belowVt1);
                 b2.setData(belowVt2);
                 v.setData(validPct);
+            }
+        } catch (ex) {
+            _failures += 1;
+        }
+    }
+
+    public function writeLap(avg as Float, endAvg as Float) as Void {
+        try {
+            var a = _lapAvg;
+            var e = _lapEnd;
+            if (a != null) {
+                a.setData(avg);
+            }
+            if (e != null) {
+                e.setData(endAvg);
             }
         } catch (ex) {
             _failures += 1;

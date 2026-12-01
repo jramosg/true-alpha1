@@ -8,6 +8,7 @@
         <string id="LabelSpeed">Velocidad</string>
         <string id="LabelArtifacts">Art</string>
         <string id="LabelBattery">Bat</string>
+        <string id="LabelLap">Vta</string>
         <string id="ZoneAerobic">AER</string>
         <string id="ZoneTransition">TRN</string>
         <string id="ZoneAnaerobic">ANA</string>
@@ -40,6 +41,8 @@
         <string id="FitBelowVt2Label">Tiempo bajo VT2</string>
         <string id="FitValidPctLabel">Alfa1 válido</string>
         <string id="FitTransitionalLabel">Cambio de FC en la ventana</string>
+        <string id="FitLapAlpha1AvgLabel">DFA alfa1 vuelta</string>
+        <string id="FitLapAlpha1EndLabel">Alfa1 final vuelta</string>
 
         <!-- Settings -->
         <string id="SetSensorMode">Sensor</string>
@@ -59,9 +62,14 @@
         <string id="SetPaceMode">Mostrar</string>
         <string id="SetShowPace">Ritmo</string>
         <string id="SetShowSpeed">Velocidad</string>
+        <string id="SetShowLapPace">Ritmo medio vuelta</string>
         <string id="SetHrSource">Fuente de frecuencia cardíaca</string>
         <string id="SetHrStrap">Banda (reloj si no hay banda)</string>
         <string id="SetHrWatch">Reloj</string>
+        <string id="SetAlertMode">Alertas de zona (vibración)</string>
+        <string id="SetAlertOff">Desactivadas</string>
+        <string id="SetAlertVt1">Bajo VT1</string>
+        <string id="SetAlertVt1Vt2">Bajo VT1 y VT2</string>
         <string id="SetWriteRr">Guardar RR en bruto en el FIT</string>
     </strings>
 </resources>

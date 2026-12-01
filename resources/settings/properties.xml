@@ -9,5 +9,6 @@
         <property id="paceMode" type="number">0</property>
         <property id="hrSource" type="number">0</property>
         <property id="writeFitRr" type="boolean">true</property>
+        <property id="alertMode" type="number">0</property>
     </properties>
 </resources>

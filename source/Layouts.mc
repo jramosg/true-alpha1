@@ -212,14 +212,55 @@ module Layouts {
         return dc.getTextWidthInPixels(s, font);
     }
 
-    // The zone marker (or the reason) centred in a box.
+    // Small vector trend glyph (^, v, or -) so every watch renders it
+    // cleanly without relying on Unicode font coverage.
+    function drawTrend(dc as Graphics.Dc, cx as Number, cy as Number,
+                       h as Number, dir as Number) as Void {
+        var r = h * 26 / 100;
+        if (r < 3) {
+            r = 3;
+        }
+        dc.setPenWidth(2);
+        if (dir > 0) {
+            dc.drawLine(cx, cy + r, cx, cy - r);
+            dc.drawLine(cx - r, cy, cx, cy - r);
+            dc.drawLine(cx + r, cy, cx, cy - r);
+        } else if (dir < 0) {
+            dc.drawLine(cx, cy - r, cx, cy + r);
+            dc.drawLine(cx - r, cy, cx, cy + r);
+            dc.drawLine(cx + r, cy, cx, cy + r);
+        } else {
+            dc.drawLine(cx - r, cy, cx + r, cy);
+        }
+        dc.setPenWidth(1);
+    }
+
+    // The zone marker (or the reason) centred in a box, with trend arrow.
     function putZone(dc as Graphics.Dc, st as FieldState, light as Boolean,
                      cx as Number, cy as Number, maxW as Number,
                      maxH as Number) as Void {
         var s = zoneText(st);
         if (s.length() > 0) {
             dc.setColor(ink(st, light), Graphics.COLOR_TRANSPARENT);
-            put(dc, cx, cy, fit(dc, s, SMALL_FONTS, maxW, maxH), s);
+            var font = fit(dc, s, SMALL_FONTS, maxW, maxH);
+            if (st.valid && st.trend >= -1) {
+                var fh = dc.getFontHeight(font);
+                var tw = dc.getTextWidthInPixels(s, font);
+                var aw = fh * 6 / 10;
+                if (aw < 6) {
+                    aw = 6;
+                }
+                var gap = 4;
+                if (tw + gap + aw <= maxW) {
+                    var left = cx - (tw + gap + aw) / 2;
+                    dc.drawText(left, cy, font, s,
+                                Graphics.TEXT_JUSTIFY_LEFT
+                                | Graphics.TEXT_JUSTIFY_VCENTER);
+                    drawTrend(dc, left + tw + gap + aw / 2, cy, fh, st.trend);
+                    return;
+                }
+            }
+            put(dc, cx, cy, font, s);
         }
     }
 
@@ -432,7 +473,7 @@ module Layouts {
             putRow(dc, g, fg, y, tr,
                    [st.hrText + " " + st.sUnitBpm,
                     st.paceText + " " + st.paceUnit]);
-            putRow(dc, g, fg, y + tr, tr, [st.artifactText, st.batteryText]);
+            putRow(dc, g, fg, y + tr, tr, [st.artifactText, st.row2RightText]);
         } else {
             putRow(dc, g, fg, y, tr,
                    [st.hrText, st.paceText, st.artifactText]);

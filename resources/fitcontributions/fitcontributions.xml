@@ -9,5 +9,7 @@
         <fitField id="6" displayInActivitySummary="true" sortOrder="6" precision="0" dataLabel="@Strings.FitBelowVt2Label" unitLabel="@Strings.UnitSec"/>
         <fitField id="7" displayInActivitySummary="true" sortOrder="7" precision="0" dataLabel="@Strings.FitValidPctLabel" unitLabel="@Strings.UnitPct"/>
         <fitField id="8" sortOrder="8" precision="0" dataLabel="@Strings.FitTransitionalLabel" unitLabel="@Strings.UnitFlag"/>
+        <fitField id="9" displayInActivityLaps="true" sortOrder="9" precision="2" dataLabel="@Strings.FitLapAlpha1AvgLabel" unitLabel="@Strings.UnitAlpha1"/>
+        <fitField id="10" displayInActivityLaps="true" sortOrder="10" precision="2" dataLabel="@Strings.FitLapAlpha1EndLabel" unitLabel="@Strings.UnitAlpha1"/>
     </fitContributions>
 </resources>

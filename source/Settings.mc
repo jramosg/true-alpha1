@@ -19,6 +19,18 @@ module Select {
     const BLE_LAST = 1;
 }
 
+module PaceMode {
+    const PACE = 0;
+    const SPEED = 1;
+    const LAP_PACE = 2;
+}
+
+module AlertMode {
+    const OFF = 0;
+    const VT1 = 1;
+    const VT1_VT2 = 2;
+}
+
 // A snapshot of the user settings, read once (and again when the app is told
 // they changed) so compute() never touches Properties.
 class SettingsData {
@@ -28,9 +40,10 @@ class SettingsData {
     public var bleSelect as Number = Select.BLE_CLOSEST;
     public var vt1 as Float = 0.75f;
     public var vt2 as Float = 0.50f;
-    public var showSpeed as Boolean = false;
+    public var paceMode as Number = PaceMode.PACE;
     public var hrFromWatch as Boolean = false;
     public var writeFitRr as Boolean = true;
+    public var alertMode as Number = AlertMode.OFF;
 
     public function initialize() {
     }
@@ -104,9 +117,10 @@ module Settings {
         var vt2 = clamp(decimal("vt2", 0.50f), 0.20f, 1.00f);
         s.vt1 = (vt1 > vt2) ? vt1 : vt2;
         s.vt2 = (vt1 > vt2) ? vt2 : vt1;
-        s.showSpeed = number("paceMode", 0) == 1;
+        s.paceMode = number("paceMode", PaceMode.PACE);
         s.hrFromWatch = number("hrSource", 0) == 1;
         s.writeFitRr = flag("writeFitRr", true);
+        s.alertMode = number("alertMode", AlertMode.OFF);
         return s;
     }
 

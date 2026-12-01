@@ -1,4 +1,5 @@
 import Toybox.Activity;
+import Toybox.Attention;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
@@ -38,8 +39,42 @@ class Alpha1Field extends WatchUi.DataField {
     private var _belowVt2Sec as Number = 0;
     private var _alphaSum as Float = 0.0f;
 
+    // Trend over recent valid evaluations.
+    private var _trendBuf as Array<Float> =
+        new [Limits.TREND_N] as Array<Float>;
+    private var _trendHead as Number = 0;
+    private var _trendCount as Number = 0;
+    private var _lastEvalCount as Number = 0;
+
+    // Clean lap statistics (first LAP_SETTLE_S discarded to prevent carryover).
+    private var _lapSec as Number = 0;
+    private var _lapCount as Number = 0;
+    private var _lapSum as Float = 0.0f;
+    private var _lapEndBuf as Array<Float> =
+        new [Limits.LAP_END_N] as Array<Float>;
+    private var _lapEndHead as Number = 0;
+    private var _lapEndCount as Number = 0;
+    private var _lastElapsedDist as Float = 0.0f;
+    private var _lastTimerMs as Number = 0;
+    private var _lapStartDist as Float = 0.0f;
+    private var _lapStartMs as Number = 0;
+
+    // Haptic zone alert hysteresis.
+    private var _vt1BelowRun as Number = 0;
+    private var _vt2BelowRun as Number = 0;
+    private var _vt1Armed as Boolean = true;
+    private var _vt2Armed as Boolean = true;
+    private var _lastAlertSec as Number = -1000;
+    private var _firstBeatSec as Number = -1;
+
     public function initialize() {
         DataField.initialize();
+        for (var i = 0; i < Limits.TREND_N; i += 1) {
+            _trendBuf[i] = 0.0f;
+        }
+        for (var i = 0; i < Limits.LAP_END_N; i += 1) {
+            _lapEndBuf[i] = 0.0f;
+        }
         _cfg = Settings.load();
         _sensors = new SensorManager(_queue, _cfg);
         _fit = new FitFields(self, _cfg.writeFitRr);
@@ -72,7 +107,10 @@ class Alpha1Field extends WatchUi.DataField {
         _queue.clear();
         _fit.clearStage();
         _fit.writeSession(0.0f, 0, 0, 0.0f);
+        _fit.writeLap(Limits.FIT_NONE, Limits.FIT_NONE);
         _st.clearSpark();
+        _st.trend = -2;
+        _st.lapText = "";
         _haveBeat = false;
         _afterGap = false;
         _stale = false;
@@ -81,6 +119,38 @@ class Alpha1Field extends WatchUi.DataField {
         _belowVt1Sec = 0;
         _belowVt2Sec = 0;
         _alphaSum = 0.0f;
+        _trendHead = 0;
+        _trendCount = 0;
+        _lastEvalCount = 0;
+        _lapSec = 0;
+        _lapCount = 0;
+        _lapSum = 0.0f;
+        _lapEndHead = 0;
+        _lapEndCount = 0;
+        _lastElapsedDist = 0.0f;
+        _lastTimerMs = 0;
+        _lapStartDist = 0.0f;
+        _lapStartMs = 0;
+        _vt1BelowRun = 0;
+        _vt2BelowRun = 0;
+        _vt1Armed = true;
+        _vt2Armed = true;
+        _lastAlertSec = -1000;
+    }
+
+    public function onTimerLap() as Void {
+        try {
+            _lapSec = 0;
+            _lapCount = 0;
+            _lapSum = 0.0f;
+            _lapEndHead = 0;
+            _lapEndCount = 0;
+            _lapStartDist = _lastElapsedDist;
+            _lapStartMs = _lastTimerMs;
+            _st.lapText = "";
+            _fit.writeLap(Limits.FIT_NONE, Limits.FIT_NONE);
+        } catch (ex) {
+        }
     }
 
     public function onTimerStop() as Void {
@@ -95,6 +165,7 @@ class Alpha1Field extends WatchUi.DataField {
         s.sBattery = WatchUi.loadResource(Rez.Strings.LabelBattery) as String;
         s.sArtifacts = WatchUi.loadResource(Rez.Strings.LabelArtifacts)
             as String;
+        s.sLap = WatchUi.loadResource(Rez.Strings.LabelLap) as String;
         s.sZoneAer = WatchUi.loadResource(Rez.Strings.ZoneAerobic) as String;
         s.sZoneTrn = WatchUi.loadResource(Rez.Strings.ZoneTransition) as String;
         s.sZoneAna = WatchUi.loadResource(Rez.Strings.ZoneAnaerobic) as String;
@@ -142,6 +213,15 @@ class Alpha1Field extends WatchUi.DataField {
             drainBeats();
             checkStale();
             engineTick();
+            var ed = info.elapsedDistance;
+            if (ed != null) {
+                _lastElapsedDist = ed.toFloat();
+            }
+            var tt = info.timerTime;
+            if (tt != null) {
+                _lastTimerMs = tt;
+            }
+            onEvaluationUpdate(info);
             refresh(info);
             writeFit(info);
         } catch (ex) {
@@ -172,6 +252,9 @@ class Alpha1Field extends WatchUi.DataField {
             if (rr <= 0.0f) {
                 gap();
             } else {
+                if (!_haveBeat) {
+                    _firstBeatSec = _seconds;
+                }
                 _haveBeat = true;
                 _afterGap = false;
                 _engine.addBeat(rr);
@@ -209,6 +292,125 @@ class Alpha1Field extends WatchUi.DataField {
         }
     }
 
+    private function pushTrend(a as Float) as Void {
+        if (_trendCount < Limits.TREND_N) {
+            _trendBuf[(_trendHead + _trendCount) % Limits.TREND_N] = a;
+            _trendCount += 1;
+        } else {
+            _trendBuf[_trendHead] = a;
+            _trendHead = (_trendHead + 1) % Limits.TREND_N;
+        }
+        if (_trendCount >= 3) {
+            var oldest = _trendBuf[_trendHead];
+            var newest = _trendBuf[(_trendHead + _trendCount - 1) % Limits.TREND_N];
+            var diff = newest - oldest;
+            _st.trend = (diff >= 0.04f) ? 1 : ((diff <= -0.04f) ? -1 : 0);
+        } else {
+            _st.trend = -2;
+        }
+    }
+
+    private function pushLapEnd(a as Float) as Void {
+        if (_lapEndCount < Limits.LAP_END_N) {
+            _lapEndBuf[(_lapEndHead + _lapEndCount) % Limits.LAP_END_N] = a;
+            _lapEndCount += 1;
+        } else {
+            _lapEndBuf[_lapEndHead] = a;
+            _lapEndHead = (_lapEndHead + 1) % Limits.LAP_END_N;
+        }
+    }
+
+    private function meanLapEnd() as Float {
+        if (_lapEndCount < Limits.LAP_END_MIN) {
+            return Limits.FIT_NONE;
+        }
+        var sum = 0.0f;
+        for (var i = 0; i < _lapEndCount; i += 1) {
+            sum += _lapEndBuf[(_lapEndHead + i) % Limits.LAP_END_N];
+        }
+        return sum / _lapEndCount.toFloat();
+    }
+
+    private function triggerVibe(profiles as Array<Attention.VibeProfile>)
+            as Void {
+        if (Attention has :vibrate) {
+            try {
+                Attention.vibrate(profiles);
+            } catch (ex) {
+            }
+        }
+    }
+
+    private function checkAlerts(a as Float, trans as Boolean) as Void {
+        if (_cfg.alertMode == AlertMode.OFF) {
+            return;
+        }
+        if (trans) {
+            _vt1BelowRun = 0;
+            _vt2BelowRun = 0;
+            return;
+        }
+        if (a >= _st.vt1 + 0.03f) {
+            _vt1Armed = true;
+        }
+        if (a >= _st.vt2 + 0.03f) {
+            _vt2Armed = true;
+        }
+        _vt1BelowRun = (a < _st.vt1) ? (_vt1BelowRun + 1) : 0;
+        _vt2BelowRun = (a < _st.vt2) ? (_vt2BelowRun + 1) : 0;
+
+        if (_seconds - _lastAlertSec < Limits.ALERT_COOLDOWN_S) {
+            return;
+        }
+        if (_cfg.alertMode == AlertMode.VT1_VT2 && _vt2Armed
+                && _vt2BelowRun >= Limits.ALERT_CONSEC) {
+            triggerVibe([new Attention.VibeProfile(75, 250),
+                         new Attention.VibeProfile(0, 120),
+                         new Attention.VibeProfile(100, 350)]);
+            _vt2Armed = false;
+            _vt1Armed = false;
+            _lastAlertSec = _seconds;
+        } else if (_vt1Armed && _vt1BelowRun >= Limits.ALERT_CONSEC) {
+            triggerVibe([new Attention.VibeProfile(60, 300)]);
+            _vt1Armed = false;
+            _lastAlertSec = _seconds;
+        }
+    }
+
+    private function onEvaluationUpdate(info as Activity.Info) as Void {
+        var ec = _engine.getEvalCount();
+        if (ec == _lastEvalCount) {
+            return;
+        }
+        _lastEvalCount = ec;
+        var valid = _engine.isValid() && !_stale;
+        if (!valid) {
+            _vt1BelowRun = 0;
+            _vt2BelowRun = 0;
+            if (_engine.isAfterGap() || _engine.getWindowBeats() == 0) {
+                _trendHead = 0;
+                _trendCount = 0;
+                _st.trend = -2;
+            }
+            return;
+        }
+        var a = _engine.getAlpha1();
+        pushTrend(a);
+        var ts = info.timerState;
+        if (ts != null && ts == Activity.TIMER_STATE_ON) {
+            if (_lapSec >= Limits.LAP_SETTLE_S) {
+                _lapSum += a;
+                _lapCount += 1;
+                var trans = _engine.isTransitional();
+                if (!trans) {
+                    pushLapEnd(a);
+                }
+                _fit.writeLap(_lapSum / _lapCount.toFloat(), meanLapEnd());
+            }
+            checkAlerts(a, _engine.isTransitional());
+        }
+    }
+
     private function refresh(info as Activity.Info) as Void {
         var st = _st;
         var valid = _engine.isValid() && !_stale;
@@ -228,10 +430,22 @@ class Alpha1Field extends WatchUi.DataField {
         }
         st.hrText = (hr > 0) ? hr.toString() : "--";
 
-        refreshPace(speedOf(info));
+        refreshPace(info);
 
         var bat = _sensors.getBattery();
         st.batteryText = (bat >= 0) ? st.sBattery + " " + bat + "%" : "";
+        st.lapText = (_lapCount > 0)
+            ? st.sLap + " " + (_lapSum / _lapCount.toFloat()).format("%.2f")
+            : "";
+        var showBat = bat >= 0
+            && (bat <= 20
+                || (_firstBeatSec >= 0 && (_seconds - _firstBeatSec) <= 30));
+        if (showBat) {
+            st.row2RightText = st.batteryText;
+        } else {
+            st.row2RightText = (st.lapText.length() > 0)
+                ? st.lapText : st.batteryText;
+        }
 
         if (_seconds % SPARK_EVERY_S == 0) {
             st.pushSpark(valid ? st.alpha1 : Limits.SPARK_NONE);
@@ -261,12 +475,19 @@ class Alpha1Field extends WatchUi.DataField {
         return _engine.isAfterGap() ? st.sGap : st.sWarmup;
     }
 
-    // Pace (or speed) from info.currentSpeed in m/s, in the units the watch is
-    // set to for pace.
-    private function refreshPace(speed as Float?) as Void {
+    // Pace (or speed, or lap average pace) in the watch's pace units.
+    private function refreshPace(info as Activity.Info) as Void {
         var st = _st;
+        var speed = speedOf(info);
+        if (_cfg.paceMode == PaceMode.LAP_PACE) {
+            var dt = _lastTimerMs - _lapStartMs;
+            var dd = _lastElapsedDist - _lapStartDist;
+            if (dt >= 3000 && dd >= 0.0f) {
+                speed = dd / (dt.toFloat() / 1000.0f);
+            }
+        }
         var mile = (System.getDeviceSettings().paceUnits == System.UNIT_STATUTE);
-        if (_cfg.showSpeed) {
+        if (_cfg.paceMode == PaceMode.SPEED) {
             st.paceUnit = mile ? st.sUnitMph : st.sUnitKmh;
             st.paceText = (speed != null)
                 ? (speed * (mile ? 2.236936f : 3.6f)).format("%.1f") : "--";
@@ -300,6 +521,7 @@ class Alpha1Field extends WatchUi.DataField {
         var ts = info.timerState;
         if (ts != null && ts == Activity.TIMER_STATE_ON) {
             _timerSec += 1;
+            _lapSec += 1;
             if (st.valid) {
                 _validSec += 1;
                 _alphaSum += st.alpha1;
