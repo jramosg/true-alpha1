@@ -349,6 +349,9 @@ module Layouts {
         var lbl = (g.r - g.l >= 150 && h >= 5 * fh)
             ? dc.getTextWidthInPixels("0.75", Graphics.FONT_XTINY) + 3 : 0;
         var pw = g.r - g.l - lbl;
+        if (h < 12 || pw <= 0) {
+            return;
+        }
         var span = SPARK_MAX - SPARK_MIN;
         var b = t + h;
         dc.setPenWidth(1);

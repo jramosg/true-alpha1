@@ -69,6 +69,9 @@ class Alpha1Field extends WatchUi.DataField {
     // again. The strap connection stays.
     public function onTimerReset() as Void {
         _engine.reset();
+        _queue.clear();
+        _fit.clearStage();
+        _fit.writeSession(0.0f, 0, 0, 0.0f);
         _st.clearSpark();
         _haveBeat = false;
         _afterGap = false;
@@ -78,6 +81,13 @@ class Alpha1Field extends WatchUi.DataField {
         _belowVt1Sec = 0;
         _belowVt2Sec = 0;
         _alphaSum = 0.0f;
+    }
+
+    public function onTimerStop() as Void {
+        try {
+            flushSession();
+        } catch (ex) {
+        }
     }
 
     private function loadStrings() as Void {
@@ -271,6 +281,14 @@ class Alpha1Field extends WatchUi.DataField {
         }
     }
 
+    private function flushSession() as Void {
+        if (_timerSec > 0) {
+            _fit.writeSession(
+                (_validSec > 0) ? _alphaSum / _validSec : 0.0f,
+                _belowVt1Sec, _belowVt2Sec, 100.0f * _validSec / _timerSec);
+        }
+    }
+
     private function writeFit(info as Activity.Info) as Void {
         var st = _st;
         stageVerdicts();
@@ -293,10 +311,8 @@ class Alpha1Field extends WatchUi.DataField {
                 }
             }
         }
-        if (_seconds % SESSION_EVERY_S == 0 && _timerSec > 0) {
-            _fit.writeSession(
-                (_validSec > 0) ? _alphaSum / _validSec : 0.0f,
-                _belowVt1Sec, _belowVt2Sec, 100.0f * _validSec / _timerSec);
+        if (_seconds % SESSION_EVERY_S == 0) {
+            flushSession();
         }
     }
 
@@ -305,7 +321,7 @@ class Alpha1Field extends WatchUi.DataField {
     (:debug) private var _replay as ReplaySource? = null;
     (:debug) private var _minFree as Number = 0x7FFFFFFF;
     (:debug) private var _maxMs as Number = 0;
-    // Slowest engine.tick() per phase P0..P4, in ms.
+    // Slowest engine.tick() per phase P0..P9, in ms.
     (:debug) private var _phaseMax as Array<Number> =
         new [Limits.ENGINE_PERIOD] as Array<Number>;
 

@@ -27,6 +27,12 @@ class RrQueue {
         return _size;
     }
 
+    public function clear() as Void {
+        _head = 0;
+        _size = 0;
+        _lost = 0;
+    }
+
     public function push(rrMs as Float, tMs as Number) as Void {
         if (_size == Limits.RR_QUEUE) {
             _head = (_head + 1) % Limits.RR_QUEUE;
@@ -41,9 +47,11 @@ class RrQueue {
 
     // Consecutive gap markers collapse into one.
     public function pushGap(tMs as Number) as Void {
-        var last = (_head + _size - 1) % Limits.RR_QUEUE;
-        if (_size > 0 && _rr[last] == 0.0f) {
-            return;
+        if (_size > 0) {
+            var last = (_head + _size - 1) % Limits.RR_QUEUE;
+            if (_rr[last] == 0.0f) {
+                return;
+            }
         }
         push(0.0f, tMs);
     }

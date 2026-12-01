@@ -101,6 +101,21 @@ class BleHrmReceiver extends BluetoothLowEnergy.BleDelegate {
         _gattBusy = false;
     }
 
+    private function dropDeviceAndRescan() as Void {
+        if (_device != null) {
+            try {
+                BluetoothLowEnergy.unpairDevice(
+                    _device as BluetoothLowEnergy.Device);
+            } catch (ex) {
+            }
+            _device = null;
+        }
+        _gattBusy = false;
+        if (_running) {
+            beginScan();
+        }
+    }
+
     private function beginScan() as Void {
         if (!_running || _scanning) {
             return;
@@ -145,6 +160,9 @@ class BleHrmReceiver extends BluetoothLowEnergy.BleDelegate {
                                       status as BluetoothLowEnergy.Status)
             as Void {
         if (status != BluetoothLowEnergy.STATUS_SUCCESS) {
+            if (uuid.equals(_hrsServiceUuid)) {
+                _running = false;
+            }
             return;
         }
         if (uuid.equals(_hrsServiceUuid)) {
@@ -196,6 +214,9 @@ class BleHrmReceiver extends BluetoothLowEnergy.BleDelegate {
             stopScan();
             try {
                 _device = BluetoothLowEnergy.pairDevice(chosen);
+                if (_device == null) {
+                    beginScan();
+                }
             } catch (ex) {
                 _device = null;
                 beginScan();
@@ -211,6 +232,7 @@ class BleHrmReceiver extends BluetoothLowEnergy.BleDelegate {
         }
         if (state == BluetoothLowEnergy.CONNECTION_STATE_CONNECTED) {
             _device = device;
+            _gattBusy = false;
             var dName = device.getName();
             if (dName != null && dName.length() > 0) {
                 _deviceName = dName;
@@ -230,9 +252,13 @@ class BleHrmReceiver extends BluetoothLowEnergy.BleDelegate {
                                       status as BluetoothLowEnergy.Status)
             as Void {
         _gattBusy = false;
-        if (_running && status == BluetoothLowEnergy.STATUS_SUCCESS) {
-            _listener.onBleConnected(_deviceName);
-            requestBattery();
+        if (_running) {
+            if (status == BluetoothLowEnergy.STATUS_SUCCESS) {
+                _listener.onBleConnected(_deviceName);
+                requestBattery();
+            } else {
+                dropDeviceAndRescan();
+            }
         }
     }
 
@@ -307,19 +333,23 @@ class BleHrmReceiver extends BluetoothLowEnergy.BleDelegate {
         try {
             var service = device.getService(_hrsServiceUuid);
             if (service == null) {
+                dropDeviceAndRescan();
                 return;
             }
             var hrChar = service.getCharacteristic(_hrmCharUuid);
             if (hrChar == null) {
+                dropDeviceAndRescan();
                 return;
             }
             var cccd = hrChar.getDescriptor(BluetoothLowEnergy.cccdUuid());
             if (cccd != null) {
                 _gattBusy = true;
                 cccd.requestWrite([0x01, 0x00]b);
+            } else {
+                dropDeviceAndRescan();
             }
         } catch (ex) {
-            _gattBusy = false;
+            dropDeviceAndRescan();
         }
     }
 
