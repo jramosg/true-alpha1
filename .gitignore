@@ -7,3 +7,13 @@ bin/
 __pycache__/
 *.pyc
 tests-mc/generated/
+analyzer/backend/.venv/
+analyzer/data/
+analyzer/frontend/node_modules/
+analyzer/frontend/dist/
+analyzer/frontend/.astro/
+.pnpm-store/
+*.db
+*.db-wal
+*.db-shm
+
