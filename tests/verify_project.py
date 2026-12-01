@@ -642,6 +642,31 @@ def check_test_data():
        + "; generated data ignored by git; only test.jungle sees tests-mc")
 
 
+def check_trace_tags():
+    """Every `name` [File.mc:a-b] in the docs points at a line range of an
+    existing source whose first line mentions that name."""
+    n = 0
+    for doc in ("docs/METHODS.md", "docs/VALIDATION.md"):
+        if not exists(doc):
+            fail(f"{doc} missing")
+            continue
+        for tok, f, a, b in re.findall(r"`([^`]+)`\s*\[(\w+\.mc):(\d+)(?:-(\d+))?\]", read(doc)):
+            path = next((p for p in (f"source/{f}", f"tests-mc/source/{f}") if exists(p)), None)
+            if path is None:
+                fail(f"{doc}: tag [{f}:{a}] names a file that does not exist")
+                continue
+            lines = read(path).split("\n")
+            a, b = int(a), int(b or a)
+            if not (1 <= a <= b <= len(lines)):
+                fail(f"{doc}: tag {f}:{a}-{b} is outside the file ({len(lines)} lines)")
+                continue
+            names = re.findall(r"\w+", tok)
+            if not any(w in lines[a - 1] for w in names):
+                fail(f"{doc}: tag `{tok}` [{f}:{a}] points at a line that does not mention it: {lines[a - 1].strip()!r}")
+            n += 1
+    ok(f"docs: {n} trace tags point at the code they name")
+
+
 def check_keys_not_committed():
     gi = read(".gitignore")
     for pat in ("*.der", "*.pem", "bin/"):
@@ -705,6 +730,7 @@ def main():
     check_sources()
     check_engine()
     check_test_data()
+    check_trace_tags()
     check_debug_only()
     check_keys_not_committed()
     check_versions(version)
