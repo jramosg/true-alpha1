@@ -32,9 +32,8 @@ Graba 11 campos de desarrollador: alpha1, artifact_pct, transitional, los RR cru
 • Medio: α1 + pulso + ritmo / velocidad / ritmo medio de vuelta.
 • Grande: añade % artefactos, α1 de vuelta (o batería al conectar / ≤ 20%) y gráfica de 10 min con líneas VT1/VT2.
 
-REQUISITOS Y NOTAS HONESTAS
-• Requiere banda pectoral con intervalos RR (p. ej. Polar H10/H9, Garmin HRM-Pro). El sensor óptico de muñeca no sirve para DFA α1.
-• Consejo BLE: casi todas las bandas admiten una sola conexión BLE. Si el reloj ya la tiene emparejada por BLE, olvida ese emparejamiento o usa ANT+.
-• Calentamiento: ~2 minutos corriendo para llenar la primera ventana de 120 s.
-• Rango de uso: ajustado y probado con datos sintéticos para carrera (100–195 lpm); por debajo de ~100 lpm suele mostrar "--".
-• Nota FIT: los RR crudos exigen Registro de datos = Cada segundo (con el modo Inteligente se pierden latidos); las pausas y la autopausa se marcan como GAP. Nombres propios; segundos sin alpha1 = valor inválido de FIT (Strava elimina los campos de desarrollador).
+REQUISITOS Y LABORATORIO WEB
+• Requiere banda pectoral con RR (Polar H10/H9, Garmin HRM-Pro); el sensor óptico de muñeca no sirve para DFA α1. Consejo BLE: si ya está emparejada por BLE, olvida ese enlace o usa ANT+.
+• Calentamiento: ~2 min corriendo para la primera ventana (120 s). Ajustado con datos sintéticos para carrera (100–195 lpm; bajo ~100 lpm suele mostrar "--").
+• Nota FIT: exige Registro de datos = Cada segundo (Modo Inteligente pierde latidos); pausas marcadas GAP; Strava borra campos de desarrollador.
+• Web Lab (Beta gratis): analiza .fit (HRVT1/HRVT2, f32 vs f64, tendencias) en https://truealpha1.jonramos.dev

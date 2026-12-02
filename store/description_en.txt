@@ -32,9 +32,8 @@ Records 11 developer fields in your .fit file: per-second alpha1, artifact_pct, 
 • Medium: α1 + heart rate + pace / speed / lap avg pace.
 • Large: adds artifact %, live lap α1 (or strap battery on connect / ≤ 20%) and a 10-minute α1 sparkline with VT1/VT2 lines.
 
-REQUIREMENTS & HONEST NOTES
-• Requires a chest strap transmitting RR intervals (e.g., Polar H10/H9, Garmin HRM-Pro). Optical wrist HR cannot be used for DFA α1.
-• BLE tip: most straps allow one BLE connection. If your watch already pairs the strap over BLE, forget that pairing or use ANT+.
-• Warm-up: ~2 minutes of running to fill the first 120 s window.
-• Running scope: Tuned and tested (on synthetic data) for running heart rates (100–195 bpm); below ~100 bpm the field often shows "--".
-• FIT note: Raw RR needs Data Recording = Every Second (Smart Recording loses beats). Own field names; no-alpha1 seconds are FIT-invalid (-1.0 audit option); Strava strips developer fields.
+REQUIREMENTS & WEB LAB
+• Chest strap with RR intervals (Polar H10/H9, Garmin HRM-Pro); wrist optical HR cannot be used. BLE tip: if already paired via BLE, unpair or use ANT+.
+• Warm-up: ~2 min running for first 120 s window. Tuned on synthetic data for running HR (100–195 bpm; below ~100 bpm often shows "--").
+• FIT note: Raw RR needs Data Recording = Every Second (Smart Recording loses beats). Own field names; no-alpha1 seconds use FIT-invalid (-1.0 audit option); Strava strips developer fields.
+• Web Lab (Free Beta): Analyze .fit workouts (HRVT1/HRVT2 thresholds, f32 vs f64, trends) at https://truealpha1.jonramos.dev

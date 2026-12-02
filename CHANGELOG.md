@@ -191,6 +191,10 @@ a strap.
   stitching the time axis.
 - The alpha / subscript glyphs of the UI no longer turn into capital Alpha or
   fall back to a system font.
+- **TRUE LABS Web Platform & Multi-User Beta (`https://truealpha1.jonramos.dev`):**
+  - Unified Obsidian telemetry UI (`Archivo` + `Instrument Serif` + `JetBrains Mono`) with `TrueHRV <-> TrueAlpha1` suite switcher and full bilingual **EN / ES** reactivity across the workbench, synchronized uPlot charts, Mathematical Window Inspector, HRVT1/HRVT2 inference, 3-zone Seiler / 5-zone `TrainingZonesCard`, longitudinal `/trends/` dashboard, and KaTeX `/methods/` whitepaper.
+  - Multi-user PostgreSQL/SQLite authentication (`ta1_session` cookie, `scrypt` password hashing, `LoginFailure` rate limiting, GDPR JSON export & account deletion) with `REQUIRE_AUTH_FOR_PERSONAL_DATA` gating uploads, recomputes, exports, and trends behind Free Beta accounts while keeping shared precomputed demo sessions (`SHARED_DEMO_OWNER`) accessible for interactive preview (`ENFORCE_PRO_PLAN` + `GRANDFATHER_BETA_FOUNDERS` post-beta controls).
+  - Dual-target `analyzer/Dockerfile` (`backend-runtime` for host-Nginx static serving + compressed `.npz` streams).
 
 ### Known limitations
 - Raw RR in the FIT needs the watch's data recording set to *Every Second*. With
