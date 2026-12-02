@@ -1,0 +1,82 @@
+# Reseed trigger refinement (REPORT.md section 5.10)
+
+## PRE-REGISTRATION (written before any candidate was run)
+
+Baseline B0 = detector before the user's reseed change (all reconstructed
+values enter ref, outRun reset on every accept, only outliers count), with
+the adopted pair rule. Baseline R0 = the current detector (reconstructed
+beats never enter ref, outRun counts consecutive non-OK accepts).
+
+Candidates (O(1), integer state only, no new float constants):
+- C1 leaky counter: outRun += INC on non-OK, outRun = max(outRun - DEC, 0)
+  on OK, reseed at outRun >= T; grid on the development set only:
+  INC in {1, 2}, DEC = 1, T in {6, 8, 10}.
+- C2 ectopic push: reconstructions that keep the number of beats
+  (flag == ECTOPIC) enter ref like OK beats (their values lie inside
+  [mlo, mhi], i.e. within tm <= t of the median, so they cannot walk the
+  reference to a 2x or 1/2x harmonic); trigger unchanged (R0).
+- C3 = C2 + the best C1 (only tried if C2 alone fails the secondary check).
+
+Adoption budget (ALL must hold; tuned on the development set only, the
+held-out set is evaluated ONCE with frozen constants):
+ A. the four harmonic-lock tests (strong 53 bpm RSA, fast drop 180->95,
+    fast jump 53->110, 5 short settling beats) pass in float64 AND float32:
+    reason ok and 0 % flagged.
+ B. false flags per real resting series (realrr.py, 4 series) <= B0 + 3.
+    B0 = [2, 0, 10, 18] (measured below) -> limits [5, 3, 13, 21].
+ C. held-out gate bin [2,3) % RMSE (study_artifacts.gate_study, held,
+    seeds 950000+, 60 windows per rate) <= 0.030 (R0: 0.039, original 0.025).
+ D. clean-series false-alarm budget of study_ectopic.py against R0:
+    dFA <= +0.5 per 1000 clean beats and clean windows shown >= -0.5 pp
+    (held-out B clean, seeds 1700000+, 1200 windows); AND the pair-rule
+    gains measured with the candidate (ectopic-only 1/2/3 %, held-out B,
+    seeds 1600000+, 400 windows per row, PAIR off vs on: pooled
+    reduction of silent failures and of the sum of RMSE over the three
+    rates) are >= 90 % of the gains measured with R0.
+ E. the 23 existing vectors and S01 stay bit-identical, or every changed
+    one is explained.
+Secondary (report only, not enabled): does LOWHR_ENABLED=true pass the
+53 bpm 22 % RSA harmonic test with the candidate?
+Development-set selection metrics: dev gate bin [2,3) RMSE (seeds 600000+,
+100 per rate), dev clean FA/shown (seeds 1250000+, 450 windows),
+dev ectopic-only silent failures (seeds 1200000+, 150 per rate).
+
+## RESULTS (float64 dfa_ref; same seeds for all variants; B0 = old logic,
+## R0 = reseed before this study, C2 = ECTOPIC reconstructions enter ref)
+
+A. harmonic-lock tests (tests/test_dfa.py cases, 300 beats):
+   B0 0/4 (all artifacts 100 %), R0 4/4, C1 leaky 1/1/6 4/4, 2/1/6 4/4,
+   2/1/8 3/4 (53 bpm RSA: artifacts 50 %), 2/1/10 4/4, C2 4/4.
+   C2 in float32 (dfa_f32): 4/4. C5 ("first reconstruction after an OK
+   enters ref", added after seeing results) fails the 53 bpm RSA case
+   (artifacts 90 %): discarded.
+B. false flags on the 4 real resting series:
+   B0 [2, 0, 10, 18] (limits [5, 3, 13, 21]), R0 [2, 0, 10, 30],
+   R0 with reseed disabled (RESEED_N huge) [2, 0, 10, 30],
+   C1 1/1/6 [2, 0, 10, 30], 2/1/6 [2, 0, 10, 26], 2/1/8 and 2/1/10
+   [2, 0, 10, 30], C2 [2, 0, 10, 18].
+C. held-out gate bin [2,3) % RMSE (gate_study held, seeds 950000+, 60/rate):
+   B0 0.0235 (n=61), R0 0.0390 (n=64), C2 0.0391 (n=62). LIMIT 0.030:
+   NOT MET by C2 (neutral vs R0).
+   Fresh seeds 2100000+ (250/rate, ~235 windows in the bin):
+   B0 0.0344, R0 0.0392, C2 0.0394; pooled RMSE of shown windows
+   0.0218 / 0.0241 / 0.0242. The 0.030 limit is unreachable even for B0.
+   Development set (seeds 600000+, 100/rate), bin [2,3): B0 0.0082,
+   R0 0.0093, C2 0.0082.
+D. clean windows (held-out B, seeds 1700000+, 1200 windows): FA per 1000
+   B0 2.69, R0 2.11, C2 2.04; shown 98.17 / 98.25 / 98.25 %.
+   Pair-rule gains (ectopic-only 1/2/3 %, seeds 1600000+, 400/row, silent
+   failures off - on, pooled): B0 348, R0 350, C2 349; sum of RMSE gains
+   0.345 / 0.345 / 0.345. Development clean FA (seeds 1250000+, 450):
+   B0 0.17, R0 0.30, C2 0.30. D met.
+E. vectors regenerated with C2: only 12_all_artifact and
+   23_lowhr_strong_rsa_default change (see REPORT.md 5.10); the other 26
+   are bit-identical (21 and 22 included).
+Secondary: with LOWHR_ENABLED=true, the 53 bpm 22 % RSA test passes with C2
+in float64 and float32 (R0: artifacts 50 %). Not enabled.
+Equivalence: the repo dfa_ref (Corrector._book_recon) gives identical
+corrected values and flags to the evaluated C2 variant on 800 series.
+
+DECISION: C (pre-registered) was NOT met and was found unreachable for the
+old logic on fresh data. C2 adopted on the user's explicit instruction to
+fix the reseed regression, resting on A, B and D with C neutral.

@@ -43,6 +43,8 @@ class SettingsData {
     public var paceMode as Number = PaceMode.PACE;
     public var hrFromWatch as Boolean = false;
     public var writeFitRr as Boolean = true;
+    // true (default) = write the FIT invalid value (0xFFFFFFFF), false = -1.0.
+    public var fitInvalid as Boolean = true;
     public var alertMode as Number = AlertMode.OFF;
 
     public function initialize() {
@@ -120,6 +122,7 @@ module Settings {
         s.paceMode = number("paceMode", PaceMode.PACE);
         s.hrFromWatch = number("hrSource", 0) == 1;
         s.writeFitRr = flag("writeFitRr", true);
+        s.fitInvalid = number("fitInvalid", 1) == 1;
         s.alertMode = number("alertMode", AlertMode.OFF);
         return s;
     }

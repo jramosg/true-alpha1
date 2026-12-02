@@ -26,6 +26,28 @@ LOOK = 5
 TAU_MATCH_MIN = f32(0.04)
 TAU_PREV = f32(0.08)
 TAU_WIDE = f32(0.30)
+# v0.2 rules (SPEC.md sections 4.4.1 and 4.4.2). The pair rule is adopted;
+# the low-HR opening is implemented but DISABLED (it breaks the 53 bpm
+# strong-RSA harmonic-lock test; REPORT.md section 5.8). The switches exist
+# for the studies and the tests.
+PAIR_ENABLED = True              # compensated short-long pair rule
+LOWHR_ENABLED = False            # TAU_MIN opens gradually at low heart rate
+TAU_DIP = f32(0.08)              # floor of the dip tolerance (pair rule)
+M_LOW = f32(600.0)               # ms: floor starts to open above this m
+M_SPAN = f32(300.0)              # ms: ... and is fully open M_SPAN above
+TAU_OPEN = f32(0.10)             # extra floor when fully open
+# Soft gap (SPEC.md section 4.6.1, v0.3, adopted): a signal hole of at most
+# G_SOFT_MS keeps the window; the first beat after it carries the JUNC marker
+# bit, the DFA skips the boxes that straddle it and every window that
+# contains a junction (or ends before a pending one) is flagged
+# transitional. Integer constants only.
+SOFT_GAP_ENABLED = True          # False: every hole is a hard reset (4.6)
+G_SOFT_MS = 6000                 # longest hole kept as a junction (ms)
+JMAX = 3                         # junctions allowed in one window
+VALID_NUM = 5                    # per scale: valid boxes >= VALID_NUM /
+VALID_DEN = 6                    # VALID_DEN of the grid boxes
+JUNC = 0x80                      # marker bit in the per-beat flag byte
+FLAG_MASK = 0x7F                 # the verdict code lives in the low bits
 RESEED_N = 6
 SEED_N = 3
 W_MS = f32(120000.0)
@@ -71,11 +93,15 @@ class Alpha1F32:
         self.sortbuf = [f32(0)] * K
         self.pend = [f32(0)] * (LOOK + 1)
         self.ring = np.zeros(CAP, dtype=np.float32)
-        self.rflag = np.zeros(CAP, dtype=np.int8)
+        self.rflag = np.zeros(CAP, dtype=np.uint8)
         self.x = np.zeros(CAP, dtype=np.float32)
         self.dd = np.zeros(CAP, dtype=np.float32)
         self.l1 = np.zeros(CAP, dtype=np.float32)
         self.u = np.zeros(CAP, dtype=np.float32)
+        self.junc = [0] * JMAX            # junction indices of the snapshot
+        self.jn = 0
+        self.jover = False                # more than JMAX junctions
+        self.fail = "degenerate"          # why alpha_of_x returned None
         self.raw_flags = []               # test/diagnostic only
         self.out_log = []                 # test/diagnostic only
         self.reset()
@@ -92,10 +118,20 @@ class Alpha1F32:
         self.ring_head = 0
         self.elapsed = f32(0)
         self.full = False
+        self.junc_pending = False
 
-    def mark_gap(self):
+    def mark_gap(self, gap_ms=-1):
+        """gap_ms: measured length of the hole in ms, or -1 when unknown
+        (sensor change, reconnection, start of the activity): hard reset."""
         for j in range(self.pend_n):       # pending raw beats are dropped
             self.raw_flags[self.pend_idx[j]] = DROPPED
+        if SOFT_GAP_ENABLED and 0 <= gap_ms <= G_SOFT_MS and self.ring_n > 0:
+            # soft gap (SPEC 4.6.1): keep ring, ref, elapsed, full
+            self.pend_n = 0
+            self.prev = None
+            self.out_run = 0
+            self.junc_pending = True
+            return
         self.reset()
 
     # ---------------------------------------------------------- helpers
@@ -129,7 +165,9 @@ class Alpha1F32:
     def _append_out(self, v, flag):
         self.out_log.append((f32(v), flag))
         self.ring[self.ring_head] = v
-        self.rflag[self.ring_head] = flag
+        self.rflag[self.ring_head] = (flag | JUNC) if self.junc_pending \
+            else flag
+        self.junc_pending = False
         self.ring_head = (self.ring_head + 1) % CAP
         if self.ring_n < CAP:
             self.ring_n += 1
@@ -164,8 +202,17 @@ class Alpha1F32:
         self._consume(k, flag)
         for v in vals:
             self._append_out(v, flag)
-            self._ref_push(v)
-        self.out_run = 0
+        if flag == OK:
+            self._ref_push(vals[0])
+            self.out_run = 0
+        else:
+            if flag == ECTOPIC:            # same number of beats: enters ref
+                for v in vals:             # (the push precedes the reseed)
+                    self._ref_push(v)
+            self.out_run += 1
+            if self.out_run >= RESEED_N:
+                self._ref_clear()
+                self.out_run = 0
 
     def _tolerance(self, vals, m, floor):
         if self.ref_n < K:
@@ -199,13 +246,27 @@ class Alpha1F32:
             return
         vals = self._ref_values()
         m = self._median_of(vals, self.ref_n)
-        t = self._tolerance(vals, m, TAU_MIN)
+        floor = TAU_MIN
+        if LOWHR_ENABLED and m > M_LOW:
+            u = f32(f32(m - M_LOW) / M_SPAN)
+            if u > f32(1.0):
+                u = f32(1.0)
+            floor = f32(TAU_MIN + f32(TAU_OPEN * u))
+        t = self._tolerance(vals, m, floor)
         tm = self._tolerance(vals, m, TAU_MATCH_MIN)
         one = f32(1.0)
         lo = f32(f32(one - t) * m)
         hi = f32(f32(one + t) * m)
         mlo = f32(f32(one - tm) * m)
         mhi = f32(f32(one + tm) * m)
+        if PAIR_ENABLED and self.pend_n >= 2:
+            td = self._tolerance(vals, m, TAU_DIP)
+            r1 = self.pend[1]
+            if r0 < f32(f32(one - td) * m) and r1 > f32(f32(one + td) * m):
+                v = f32(f32(r0 + r1) / f32(2.0))
+                if v >= mlo and v <= mhi:
+                    self._accept(2, [v, v], ECTOPIC)
+                    return
         ok = r0 >= lo and r0 <= hi
         if not ok and self.prev is not None:
             ok = (abs(f32(r0 - self.prev)) <= f32(TAU_PREV * self.prev) and
@@ -258,6 +319,8 @@ class Alpha1F32:
             n += 1
         nf = 0
         run = best = 0
+        self.jn = 0
+        self.jover = False
         # transitional marker state (O(1))
         bt = f32(0)
         bc = 0
@@ -269,7 +332,14 @@ class Alpha1F32:
             idx = (self.ring_head - n + j) % CAP
             v = self.ring[idx]
             self.x[j] = v
-            if self.rflag[idx] != OK:
+            fl = int(self.rflag[idx])
+            if (fl & JUNC) and j > 0:
+                if self.jn < JMAX:
+                    self.junc[self.jn] = j
+                    self.jn += 1
+                else:
+                    self.jover = True
+            if (fl & FLAG_MASK) != OK:
                 nf += 1
                 run += 1
                 if run > best:
@@ -300,6 +370,9 @@ class Alpha1F32:
             tc += bc
             mean = f32(f32(f32(60000.0) * f32(tc)) / tt)
             trans = bool(f32(hi - lo) >= f32(TRANS_REL * mean))
+        self.trans_rule = trans           # block rule alone (diagnostics)
+        if self.jn > 0 or self.jover or self.junc_pending:
+            trans = True                  # SPEC 4.6.1: junction flag
         return n, nf, best, trans
 
     def evaluate(self):
@@ -314,14 +387,17 @@ class Alpha1F32:
             return None, "artifacts", n, art, tr
         if best > RUN_MAX:
             return None, "burst", n, art, tr
+        if self.jover:
+            return None, "gaps", n, art, tr
         a = self.alpha_of_x(n)
         if a is None:
-            return None, "degenerate", n, art, tr
+            return None, self.fail, n, art, tr
         return a, "ok", n, art, tr
 
     def alpha_of_x(self, n, sp=True):
         o = self.ops
         x = self.x
+        self.fail = "degenerate"
         # step E1: mean and centring
         s = f32(0)
         for j in range(n):
@@ -410,8 +486,17 @@ class Alpha1F32:
             sxx = SXX[sc]
             half = HALF[sc]
             tot = f32(0)
+            nbv = 0
             for b in range(nb):
                 base = b * sc
+                skip = False
+                for q in range(self.jn):   # boxes straddling a junction
+                    jj = self.junc[q]
+                    if jj > base and jj < base + sc:
+                        skip = True
+                if skip:
+                    continue
+                nbv += 1
                 sy = f32(0)
                 for j in range(sc):
                     sy = f32(sy + x[base + j])
@@ -427,11 +512,14 @@ class Alpha1F32:
                 if res < 0:
                     res = f32(0)
                 tot = f32(tot + res)
-            ms = f32(tot / f32(nb * sc))
+            if nbv * VALID_DEN < nb * VALID_NUM:
+                self.fail = "gaps"
+                return None
+            ms = f32(tot / f32(nbv * sc))
             if o:
-                o.add += nb * sc * 5 + nb * 2
-                o.mul += nb * sc * 2 + nb
-                o.div += nb * 2 + 1
+                o.add += nbv * sc * 5 + nbv * 2
+                o.mul += nbv * sc * 2 + nbv
+                o.div += nbv * 2 + 1
             if not ms > MS_MIN:
                 return None
             acc = f32(acc + f32(W[k] * ln32(ms)))
@@ -442,17 +530,19 @@ class Alpha1F32:
         return f32(f32(0.5) * acc)
 
 
-def run_vector(rr, eval_at=(), gaps=()):
+def run_vector(rr, eval_at=(), gaps=(), gap_ms=None):
     """Feed a sequence; evaluate after the beats whose 0-based index is in
-    eval_at; call mark_gap() before beats whose index is in gaps.
+    eval_at; call mark_gap() before beats whose index is in gaps (with the
+    measured hole length gap_ms[i] in ms; -1 or missing = unknown, hard).
     Returns (pipeline, list of evaluation results)."""
     p = Alpha1F32()
     res = []
     ev = set(eval_at)
     gp = set(gaps)
+    gm = gap_ms or {}
     for i, v in enumerate(rr):
         if i in gp:
-            p.mark_gap()
+            p.mark_gap(gm.get(i, -1))
         p.add_beat(v)
         if i in ev:
             res.append((i,) + p.evaluate())

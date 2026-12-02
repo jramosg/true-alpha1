@@ -12,6 +12,8 @@ module Limits {
     const SPARK_NONE = -1.0f;
     // FIT record value meaning "not valid now" (alpha1, artifact_pct). The
     // field is written every second, so a stale value is never repeated.
+    // By default (setting fitInvalid) FitFields writes the FIT invalid value
+    // (FF FF FF FF) instead; this is the "Audit" value.
     const FIT_NONE = -1.0f;
 
     // Alpha1Engine (research/dfa/SPEC.md, sections 2 and 3). The sizes follow
@@ -20,6 +22,8 @@ module Limits {
     const ENGINE_CAP = 480;
     // Reference beats for the median / MAD (SPEC K).
     const ENGINE_K = 11;
+    // Short-gap junctions kept for one evaluation (SPEC JMAX).
+    const ENGINE_JMAX = 3;
     // Raw beats waiting for their verdict (SPEC LOOK + 1).
     const ENGINE_PEND = 6;
     // Raw beats with a final verdict waiting for the FIT arrays (up to 5
@@ -44,4 +48,6 @@ module Limits {
     // threshold before vibrating, and cooldown between alerts.
     const ALERT_CONSEC = 3;
     const ALERT_COOLDOWN_S = 60;
+    // Minimum beats in the window before showing Art % on the watch screen.
+    const ART_DISPLAY_MIN = 20;
 }

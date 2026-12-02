@@ -1,0 +1,164 @@
+# Low-HR (55-110 bpm) RSA study
+
+### Development-set tuning of the opening rule (seeds 700000+ / 750000+, 100 windows per cell; baseline includes the pair rule {'PAIR_ON': True, 'TAU_DIP': 0.08})
+| config | mod clean: % shown | mod clean: FA/1000 | mod 2%: % shown | mod 2%: sens % | mod 2%: RMSE | strong clean: % shown | strong clean: FA/1000 | strong 2%: % shown | strong 2%: RMSE | strong 2%: sens % | within limits |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| off | 100.0 | 0.74 | 69.0 | 98.2 | 0.011 | 58.0 | 53.04 | 29.0 | 0.006 | 89.7 | - |
+| M_LOW=600 M_SPAN=300 TAU_OPEN=0.05 MADK_OPEN=0 | 100.0 | 0.39 | 69.0 | 98.0 | 0.011 | 74.0 | 27.74 | 37.0 | 0.005 | 89.1 | yes |
+| M_LOW=600 M_SPAN=300 TAU_OPEN=0.1 MADK_OPEN=0 | 100.0 | 0.31 | 70.0 | 97.8 | 0.011 | 82.0 | 18.07 | 49.0 | 0.006 | 88.7 | yes |
+| M_LOW=600 M_SPAN=300 TAU_OPEN=0.15 MADK_OPEN=0 | 100.0 | 0.22 | 70.0 | 96.5 | 0.011 | 88.0 | 11.85 | 54.0 | 0.024 | 87.0 | yes |
+| M_LOW=600 M_SPAN=500 TAU_OPEN=0.05 MADK_OPEN=0 | 100.0 | 0.39 | 69.0 | 98.2 | 0.011 | 70.0 | 36.93 | 35.0 | 0.005 | 89.5 | yes |
+| M_LOW=600 M_SPAN=500 TAU_OPEN=0.1 MADK_OPEN=0 | 100.0 | 0.39 | 69.0 | 98.0 | 0.011 | 76.0 | 25.74 | 40.0 | 0.005 | 89.1 | yes |
+| M_LOW=600 M_SPAN=500 TAU_OPEN=0.15 MADK_OPEN=0 | 100.0 | 0.31 | 69.0 | 98.0 | 0.011 | 80.0 | 20.47 | 47.0 | 0.006 | 88.3 | yes |
+| M_LOW=700 M_SPAN=300 TAU_OPEN=0.05 MADK_OPEN=0 | 100.0 | 0.39 | 69.0 | 98.2 | 0.011 | 69.0 | 39.63 | 32.0 | 0.006 | 89.5 | yes |
+| M_LOW=700 M_SPAN=300 TAU_OPEN=0.1 MADK_OPEN=0 | 100.0 | 0.39 | 69.0 | 98.0 | 0.011 | 72.0 | 32.49 | 35.0 | 0.007 | 88.7 | yes |
+| M_LOW=700 M_SPAN=300 TAU_OPEN=0.15 MADK_OPEN=0 | 100.0 | 0.39 | 69.0 | 97.1 | 0.011 | 73.0 | 30.05 | 40.0 | 0.007 | 88.3 | yes |
+| M_LOW=700 M_SPAN=500 TAU_OPEN=0.05 MADK_OPEN=0 | 100.0 | 0.39 | 69.0 | 98.2 | 0.011 | 66.0 | 43.59 | 30.0 | 0.006 | 89.7 | yes |
+| M_LOW=700 M_SPAN=500 TAU_OPEN=0.1 MADK_OPEN=0 | 100.0 | 0.39 | 69.0 | 98.2 | 0.011 | 70.0 | 38.37 | 34.0 | 0.005 | 89.3 | yes |
+| M_LOW=700 M_SPAN=500 TAU_OPEN=0.15 MADK_OPEN=0 | 100.0 | 0.39 | 69.0 | 98.0 | 0.011 | 72.0 | 34.19 | 35.0 | 0.007 | 88.7 | yes |
+| M_LOW=600 M_SPAN=400 TAU_OPEN=0.0 MADK_OPEN=1.5 | 100.0 | 0.66 | 69.0 | 98.2 | 0.011 | 68.0 | 33.71 | 41.0 | 0.027 | 87.0 | yes |
+| M_LOW=600 M_SPAN=400 TAU_OPEN=0.0 MADK_OPEN=3.0 | 100.0 | 0.44 | 69.0 | 98.2 | 0.011 | 78.0 | 22.86 | 45.0 | 0.026 | 87.0 | yes |
+| M_LOW=600 M_SPAN=400 TAU_OPEN=0.05 MADK_OPEN=1.5 | 100.0 | 0.39 | 69.0 | 98.2 | 0.011 | 76.0 | 24.43 | 45.0 | 0.026 | 87.0 | yes |
+limits (pre-registered): mod 2% sensitivity drop <= 4.0 pp, mod 2% RMSE <= 0.025, strong 2% RMSE <= 0.03, mod clean FA rise <= 0.5, mod clean % shown drop <= 0.5 pp; objective: strong clean % shown + strong 2% % shown
+best on dev: M_LOW=600 M_SPAN=300 TAU_OPEN=0.15 MADK_OPEN=0
+
+### HELD-OUT A (seeds 1100000+ / 1150000+, 300 windows per row): baseline = pair rule {'PAIR_ON': True, 'TAU_DIP': 0.08}; opening rule frozen as {'LOW_ON': True, 'M_LOW': 600.0, 'M_SPAN': 300.0, 'TAU_OPEN': 0.15}
+#### held_mod, artifact rate 0 %
+|  | windows | % shown | bias vs clean (shown) | RMSE vs clean (shown) | |err|>0.1 | FA / 1000 clean | sensitivity % | mean art % |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 55-70 bpm off | 85 | 78.8 | +0.001 | 0.005 | 0 | 18.02 | - | 1.71 |
+| 55-70 bpm on | 85 | 97.6 | +0.000 | 0.002 | 0 | 1.62 | - | 0.17 |
+| 70-85 bpm off | 106 | 89.6 | +0.011 | 0.071 | 2 | 11.32 | - | 1.11 |
+| 70-85 bpm on | 106 | 97.2 | +0.000 | 0.001 | 0 | 3.20 | - | 0.36 |
+| 85-100 bpm off | 66 | 93.9 | +0.001 | 0.003 | 0 | 4.20 | - | 0.46 |
+| 85-100 bpm on | 66 | 97.0 | -0.000 | 0.004 | 0 | 2.29 | - | 0.25 |
+| 100-110 bpm off | 43 | 93.0 | +0.000 | 0.003 | 0 | 7.81 | - | 0.91 |
+| 100-110 bpm on | 43 | 93.0 | +0.000 | 0.003 | 0 | 7.81 | - | 0.91 |
+| all off | 300 | 88.0 | +0.004 | 0.043 | 2 | 10.36 | - | 1.11 |
+| all on | 300 | 96.7 | +0.000 | 0.003 | 0 | 3.49 | - | 0.36 |
+
+#### held_mod, artifact rate 2 %
+|  | windows | % shown | bias vs clean (shown) | RMSE vs clean (shown) | |err|>0.1 | FA / 1000 clean | sensitivity % | mean art % |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 55-70 bpm off | 87 | 37.9 | +0.003 | 0.018 | 0 | 25.93 | 97.3 | 4.69 |
+| 55-70 bpm on | 87 | 56.3 | +0.018 | 0.076 | 2 | 8.77 | 92.8 | 2.95 |
+| 70-85 bpm off | 118 | 45.8 | -0.004 | 0.021 | 1 | 17.00 | 95.7 | 4.14 |
+| 70-85 bpm on | 118 | 55.1 | -0.004 | 0.021 | 1 | 7.06 | 94.8 | 3.10 |
+| 85-100 bpm off | 55 | 54.5 | -0.003 | 0.022 | 1 | 14.61 | 97.4 | 3.66 |
+| 85-100 bpm on | 55 | 60.0 | -0.001 | 0.023 | 1 | 10.13 | 97.4 | 3.24 |
+| 100-110 bpm off | 40 | 60.0 | -0.011 | 0.038 | 1 | 5.78 | 96.4 | 2.97 |
+| 100-110 bpm on | 40 | 60.0 | -0.011 | 0.038 | 1 | 5.78 | 96.4 | 2.97 |
+| all off | 300 | 47.0 | -0.003 | 0.024 | 3 | 16.59 | 96.6 | 4.06 |
+| all on | 300 | 57.0 | +0.002 | 0.046 | 5 | 7.88 | 95.1 | 3.07 |
+
+#### held_strong, artifact rate 0 %
+|  | windows | % shown | bias vs clean (shown) | RMSE vs clean (shown) | |err|>0.1 | FA / 1000 clean | sensitivity % | mean art % |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 55-70 bpm off | 83 | 39.8 | +0.000 | 0.002 | 0 | 119.06 | - | 13.48 |
+| 55-70 bpm on | 83 | 75.9 | +0.001 | 0.004 | 0 | 40.20 | - | 4.88 |
+| 70-85 bpm off | 106 | 45.3 | -0.002 | 0.017 | 1 | 98.50 | - | 10.96 |
+| 70-85 bpm on | 106 | 60.4 | -0.001 | 0.014 | 1 | 53.22 | - | 6.73 |
+| 85-100 bpm off | 70 | 44.3 | +0.004 | 0.017 | 0 | 97.40 | - | 11.66 |
+| 85-100 bpm on | 70 | 52.9 | +0.003 | 0.016 | 0 | 86.00 | - | 10.57 |
+| 100-110 bpm off | 41 | 56.1 | +0.002 | 0.010 | 0 | 76.05 | - | 9.07 |
+| 100-110 bpm on | 41 | 56.1 | +0.002 | 0.010 | 0 | 76.05 | - | 9.07 |
+| all off | 300 | 45.0 | +0.001 | 0.014 | 1 | 98.74 | - | 11.56 |
+| all on | 300 | 62.3 | +0.001 | 0.012 | 1 | 63.10 | - | 7.43 |
+
+#### held_strong, artifact rate 2 %
+|  | windows | % shown | bias vs clean (shown) | RMSE vs clean (shown) | |err|>0.1 | FA / 1000 clean | sensitivity % | mean art % |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 55-70 bpm off | 82 | 19.5 | -0.001 | 0.003 | 0 | 152.95 | 93.9 | 18.75 |
+| 55-70 bpm on | 82 | 42.7 | +0.002 | 0.012 | 0 | 52.99 | 90.9 | 8.76 |
+| 70-85 bpm off | 104 | 16.3 | -0.007 | 0.024 | 0 | 115.60 | 92.0 | 15.69 |
+| 70-85 bpm on | 104 | 26.0 | -0.006 | 0.020 | 0 | 72.77 | 91.1 | 10.97 |
+| 85-100 bpm off | 70 | 27.1 | -0.001 | 0.036 | 2 | 95.78 | 93.6 | 13.15 |
+| 85-100 bpm on | 70 | 30.0 | -0.001 | 0.034 | 2 | 85.07 | 93.6 | 12.23 |
+| 100-110 bpm off | 44 | 15.9 | -0.001 | 0.006 | 0 | 77.09 | 92.7 | 10.75 |
+| 100-110 bpm on | 44 | 15.9 | -0.001 | 0.006 | 0 | 76.73 | 92.7 | 10.65 |
+| all off | 300 | 19.7 | -0.003 | 0.024 | 2 | 111.10 | 93.0 | 15.21 |
+| all on | 300 | 30.0 | -0.001 | 0.021 | 2 | 72.56 | 92.0 | 10.61 |
+
+limits on held-out A: mod 2 % RMSE 0.024 -> 0.046 (limit 0.025), sensitivity 96.6 -> 95.1 (drop <= 4.0), strong 2 % RMSE 0.024 -> 0.021 (limit 0.03): EXCEEDED
+
+### HELD-OUT B (fresh seeds 1800000+ / 1850000+, 400 windows per row): baseline = pair rule {'PAIR_ON': True, 'TAU_DIP': 0.08}; opening rule {'LOW_ON': True, 'M_LOW': 600.0, 'M_SPAN': 300.0, 'TAU_OPEN': 0.1}
+#### heldB_mod, artifact rate 0 %
+|  | windows | % shown | bias vs clean (shown) | RMSE vs clean (shown) | |err|>0.1 | FA / 1000 clean | sensitivity % | mean art % |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 55-70 bpm off | 99 | 80.8 | +0.008 | 0.069 | 1 | 20.44 | - | 1.94 |
+| 55-70 bpm on | 99 | 94.9 | +0.008 | 0.076 | 3 | 4.40 | - | 0.45 |
+| 70-85 bpm off | 159 | 90.6 | +0.002 | 0.010 | 0 | 8.43 | - | 0.89 |
+| 70-85 bpm on | 159 | 96.2 | +0.000 | 0.003 | 0 | 3.56 | - | 0.39 |
+| 85-100 bpm off | 83 | 95.2 | +0.004 | 0.036 | 1 | 5.71 | - | 0.70 |
+| 85-100 bpm on | 83 | 96.4 | +0.004 | 0.036 | 1 | 3.81 | - | 0.46 |
+| 100-110 bpm off | 59 | 91.5 | -0.000 | 0.005 | 0 | 4.65 | - | 0.52 |
+| 100-110 bpm on | 59 | 91.5 | -0.000 | 0.005 | 0 | 4.65 | - | 0.52 |
+| all off | 400 | 89.2 | +0.003 | 0.037 | 2 | 9.37 | - | 1.05 |
+| all on | 400 | 95.2 | +0.003 | 0.041 | 4 | 3.98 | - | 0.44 |
+
+#### heldB_mod, artifact rate 2 %
+|  | windows | % shown | bias vs clean (shown) | RMSE vs clean (shown) | |err|>0.1 | FA / 1000 clean | sensitivity % | mean art % |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 55-70 bpm off | 105 | 33.3 | +0.002 | 0.007 | 0 | 31.94 | 96.1 | 6.07 |
+| 55-70 bpm on | 105 | 41.0 | +0.002 | 0.007 | 0 | 17.87 | 94.3 | 4.59 |
+| 70-85 bpm off | 146 | 54.1 | +0.001 | 0.007 | 0 | 11.59 | 97.1 | 3.47 |
+| 70-85 bpm on | 146 | 61.0 | +0.002 | 0.009 | 0 | 5.06 | 96.7 | 2.86 |
+| 85-100 bpm off | 90 | 62.2 | -0.001 | 0.013 | 0 | 10.99 | 96.8 | 3.22 |
+| 85-100 bpm on | 90 | 63.3 | -0.002 | 0.013 | 0 | 9.64 | 96.8 | 3.11 |
+| 100-110 bpm off | 59 | 64.4 | -0.004 | 0.023 | 0 | 9.27 | 97.5 | 3.12 |
+| 100-110 bpm on | 59 | 64.4 | -0.004 | 0.023 | 0 | 9.27 | 97.5 | 3.12 |
+| all off | 400 | 52.0 | -0.000 | 0.013 | 0 | 15.14 | 96.8 | 4.04 |
+| all on | 400 | 56.8 | +0.000 | 0.013 | 0 | 9.62 | 96.3 | 3.41 |
+
+#### heldB_strong, artifact rate 0 %
+|  | windows | % shown | bias vs clean (shown) | RMSE vs clean (shown) | |err|>0.1 | FA / 1000 clean | sensitivity % | mean art % |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 55-70 bpm off | 107 | 41.1 | +0.002 | 0.007 | 0 | 114.35 | - | 13.27 |
+| 55-70 bpm on | 107 | 77.6 | +0.002 | 0.010 | 0 | 41.02 | - | 4.85 |
+| 70-85 bpm off | 152 | 46.7 | +0.009 | 0.049 | 2 | 101.20 | - | 11.87 |
+| 70-85 bpm on | 152 | 58.6 | +0.007 | 0.044 | 2 | 66.76 | - | 8.15 |
+| 85-100 bpm off | 90 | 42.2 | +0.006 | 0.036 | 1 | 78.23 | - | 9.27 |
+| 85-100 bpm on | 90 | 48.9 | +0.005 | 0.033 | 1 | 71.93 | - | 8.68 |
+| 100-110 bpm off | 51 | 49.0 | -0.000 | 0.010 | 0 | 54.48 | - | 6.51 |
+| 100-110 bpm on | 51 | 49.0 | -0.000 | 0.010 | 0 | 51.88 | - | 6.34 |
+| all off | 400 | 44.5 | +0.005 | 0.035 | 3 | 90.54 | - | 10.98 |
+| all on | 400 | 60.2 | +0.004 | 0.031 | 3 | 60.22 | - | 7.16 |
+
+#### heldB_strong, artifact rate 2 %
+|  | windows | % shown | bias vs clean (shown) | RMSE vs clean (shown) | |err|>0.1 | FA / 1000 clean | sensitivity % | mean art % |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 55-70 bpm off | 111 | 20.7 | +0.003 | 0.014 | 0 | 116.56 | 93.1 | 14.84 |
+| 55-70 bpm on | 111 | 42.3 | +0.002 | 0.013 | 0 | 40.95 | 90.3 | 7.35 |
+| 70-85 bpm off | 151 | 22.5 | -0.001 | 0.026 | 1 | 101.16 | 92.9 | 13.69 |
+| 70-85 bpm on | 151 | 27.8 | -0.002 | 0.023 | 1 | 63.70 | 92.6 | 10.15 |
+| 85-100 bpm off | 86 | 26.7 | -0.002 | 0.019 | 0 | 71.26 | 92.3 | 10.30 |
+| 85-100 bpm on | 86 | 30.2 | -0.002 | 0.018 | 0 | 60.41 | 92.1 | 9.15 |
+| 100-110 bpm off | 52 | 28.8 | +0.007 | 0.039 | 1 | 86.86 | 94.0 | 11.71 |
+| 100-110 bpm on | 52 | 28.8 | +0.007 | 0.039 | 1 | 86.86 | 94.0 | 11.71 |
+| all off | 400 | 23.8 | +0.001 | 0.025 | 2 | 94.76 | 93.0 | 13.02 |
+| all on | 400 | 32.5 | +0.000 | 0.022 | 2 | 61.93 | 92.2 | 9.36 |
+
+heldB_mod 2 %: RMSE 0.013 -> 0.013 (<= 0.03), silent 0 -> 0 (rise <= 1), sensitivity 96.8 -> 96.3: ok
+heldB_strong 2 %: RMSE 0.025 -> 0.022 (<= 0.03), silent 2 -> 2 (rise <= 1), sensitivity 93.0 -> 92.2: ok
+clean: % shown 66.9 -> 77.8 (>= +5 pp), FA / 1000 49.96 -> 32.10: ok
+stage 2 decision: ADOPT {'LOW_ON': True, 'M_LOW': 600.0, 'M_SPAN': 300.0, 'TAU_OPEN': 0.1}
+
+### Harmonic-lock guard (tests/test_dfa.py cases, float64, evaluated after 300 beats): opening rule OFF vs ON
+| case | off | on |
+|---:|---:|---:|
+| strong 53 bpm RSA (22 %, 6 s period) | ok / 0.0 % | artifacts / 50.0 % |
+| fast drop 180 -> 95 bpm | ok / 0.0 % | ok / 0.0 % |
+| fast jump 53 -> 110 bpm | ok / 0.0 % | ok / 0.0 % |
+| 5 short settling beats -> 53 bpm | ok / 0.0 % | ok / 0.0 % |
+guard with the rule ON: FAILED
+
+ADOPTED: none (rule stays disabled) -- {'LOW_ON': True, 'M_LOW': 600.0, 'M_SPAN': 300.0, 'TAU_OPEN': 0.1} meets the held-out limits but breaks the existing harmonic-lock test, so it is implemented but DISABLED
+
+### Exercise HR (existing dev/held scenarios, HR 100-195): opening rule OFF vs ON
+| split | rate | windows | FA/1000 off | FA/1000 on | windows with identical alpha1 |
+|---:|---:|---:|---:|---:|---:|
+| dev | 0% | 80 | 0.14 | 0.14 | 80/80 |
+| dev | 3% | 80 | 1.43 | 1.43 | 80/80 |
+| held | 0% | 80 | 1.91 | 1.91 | 80/80 |
+| held | 3% | 80 | 5.41 | 5.41 | 80/80 |
+

@@ -1,0 +1,198 @@
+# Soft gap v2: soft gap ON, windows that contain a junction are flagged `~`
+# PRE-REGISTRATION (written before any softgap2 run; the study script keeps
+# everything up to the line "## RESULTS" and appends its results after it)
+
+## Behaviour under test (product behaviour, SPEC 4.6.1 as it would be if adopted)
+- A signal hole of gapMs <= G_SOFT_MS = 6000 keeps the window (ring, ref,
+  elapsed, full); prev and the pending beats are dropped; the first corrected
+  beat after the hole carries the junction bit; the DFA skips the boxes that
+  straddle a junction; the gate needs <= JMAX junctions and >= VALID_NUM /
+  VALID_DEN of the boxes of every scale (else reason `gaps`).
+- NEW: `transitional` (the `~` flag, SPEC 5.1) of an evaluation is
+  (existing block rule) OR (the window contains at least one junction, i.e.
+  jn > 0) OR (a junction is pending: the gap was marked but no beat has been
+  appended to the ring since, so the window still ends before the hole).
+  Flag is computed in P0 for every window (shown or not).
+- The corrector is the repository's current one (C2: reconstructed ECTOPIC
+  beats enter ref). Corrector state across the gap: keep ref, drop prev and
+  pending (frozen from softgap.txt, re-checked on dev below).
+
+## Series, arms, seeds (all FRESH: no seed range of any earlier study)
+- Same generator and gap model as study_softgap.py: 400 s series, 1-3 gaps of
+  3-6 s at random times in 130-250 s (spacing >= 15 s), the beats of the hole
+  do not arrive, evaluation every 5 s from 120 s on, 5 s grid. Instants
+  inside a hole are excluded for every arm (the field shows `--` after 3 s
+  without beats in both arms; nothing changes there).
+- Development set: seeds 4200000+ (no artifacts), 4300000+ (2 % strap
+  artifacts), 300 series each, HR 105-185, alpha 0.5-1.0 (the old dev ranges).
+  Held-out set: seeds 4600000+ (no artifacts), 4700000+ (2 % artifacts),
+  500 series each, HR 100-195, alpha 0.45-1.05, wider SD / RSA / breathing,
+  plus interval sessions (the old held-out ranges). Gap-free control sessions
+  for B5: 200 per held-out set (seeds 4800000+ and 4900000+, no gaps).
+- Arms: clean (same series, no gap, no artifacts), clean_art (artifacts, no
+  gap), reset (today's hard reset), soft (the mode; keep ref), soft_resetref
+  (dev only).
+- Held-out sets are evaluated ONCE with constants frozen from the dev set.
+
+## Definitions
+- shown = reason `ok` after the gate rule (JMAX, valid fraction).
+- flagged = final `transitional` of that arm's own evaluation.
+- Delta = alpha1(arm) - alpha1(clean window ending at the same instant);
+  only windows where clean is also shown are scored.
+- post set = evaluation instants from the end of the first hole to 150 s after
+  the end of the last hole, instants inside holes excluded.
+- affected = post set instants up to 120 s after the end of the last hole.
+- TTV = seconds from the end of the last hole to the first shown evaluation
+  (150 if none).
+
+## Dev tuning of the gate constants (dev set only, both dev sets pooled)
+- Grid: JMAX in {1, 2, 3} x VALID in {4/5, 5/6}.
+- Rule: among configurations whose share of shown affected evaluations is
+  >= 85 % of that of the loosest configuration (JMAX 3, 4/5), choose the one
+  with the lowest share of flagged shown junction windows with |Delta| > 0.10;
+  ties (within 0.3 pp) go to the larger JMAX, then to 4/5.
+- Corrector state: keep ref unless soft_resetref lowers RMSE(Delta) by
+  >= 15 % on the pooled dev sets.
+- The chosen constants are frozen into the held-out run.
+
+## Adoption criteria (held-out, BOTH sets: no artifacts and 2 % artifacts)
+- B1 gain: median TTV <= 20 s and >= 60 % of the affected evaluations shown.
+- B2 bias: |mean Delta| <= 0.03 over the shown windows, overall and for
+  windows with 1, 2 and 3 junctions.
+- B3 spread: SD(alpha_soft - design) <= 1.25 * SD(alpha_clean - design) on the
+  same windows.
+- B4-silent: among shown windows that are NOT flagged (population S, soft
+  arm) the share with |Delta| > 0.10 exceeds the same share among the reset
+  arm's shown unflagged windows in the same post set (population R) by at
+  most 1.0 percentage point. By construction S contains no junction and no
+  pending junction; this is CHECKED EMPIRICALLY (count of S windows with a
+  junction or a pending junction must be 0). The same bound must hold for the
+  subset of S made of the first two evaluations after the last junction has
+  left the window (the "just left the edge" windows).
+- B4-flagged (reported, NOT a gate): share with |Delta| > 0.10 among the
+  shown flagged junction windows, overall and by number of junctions, with
+  the window-shift control of the earlier study (clean alpha1 of the window
+  ending as many seconds earlier as the holes last) for comparison.
+- B5 flag noise: (a) in the gap-free control sessions the soft pipeline's
+  flags equal the current rule's flags in 100 % of the evaluations (the share
+  of flagged windows is stated); (b) among soft-arm windows with no junction
+  and no pending junction, the share flagged by the existing rule must not
+  exceed the clean arm's share at the same instants by more than 0.5 pp.
+  Reported, not a gate: the share of post-gap windows flagged because of a
+  junction (expected ~100 % of the affected windows) and of all evaluated
+  windows of the gap sessions vs the clean sessions.
+
+## Supersession of the earlier B4'
+The earlier pre-registered B4' (softgap.txt / REPORT 5.9: excess of
+|Delta| > 0.10 over a window-shift control among ALL shown windows <= 1 pp)
+is superseded by B4-silent + B4-flagged, because flagging changes what is
+silent: a window with a junction is no longer presented as a clean number.
+The old number is recomputed and printed for the held-out sets for
+comparison; it is not a gate.
+
+## Decision
+ADOPT (SOFT_GAP_ENABLED = true, junction flag in `transitional`) only if B1,
+B2, B3, B4-silent (S and the edge subset) and B5 all hold on BOTH held-out
+sets. Otherwise the mode stays disabled and the honest result is written in
+REPORT.md.
+
+## RESULTS
+### DEV (seeds 4200000+ no artifacts, 4300000+ 2 % artifacts; 300 series each): gate constants and corrector state
+loosest configuration (JMAX 3, 4/5): 85.7 % of the affected evaluations shown (pooled dev sets)
+| JMAX | valid | % shown (affected) | shown flagged junction windows | with abs Delta > 0.10 | % |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 4/5 | 49.9 | 9285 | 313 | 3.37 |
+| 1 | 5/6 | 49.9 | 9285 | 313 | 3.37 |
+| 2 | 4/5 | 76.4 | 14257 | 634 | 4.45 |
+| 2 | 5/6 | 76.4 | 14257 | 634 | 4.45 |
+| 3 | 4/5 | 85.7 | 15989 | 764 | 4.78 |
+| 3 | 5/6 | 83.0 | 15483 | 715 | 4.62 |
+selection (>= 85 % of the loosest share, lowest flagged-window error, ties within 0.3 pp -> larger JMAX then 4/5): {'jmax': 3, 'num': 5, 'den': 6}
+
+Corrector state across the gap (pooled dev, selected rule):
+  no artifacts: keep ref RMSE(Delta) 0.0425 bias -0.0009 SD ratio 1.012; reset ref 0.0419 bias -0.0009 SD ratio 1.010
+  2 % artifacts: keep ref RMSE(Delta) 0.0466 bias +0.0019 SD ratio 0.996; reset ref 0.1143 bias -0.0137 SD ratio 1.412
+  mean RMSE keep 0.0446 vs reset 0.0781: keep ref (reset does not lower RMSE by 15 %)
+
+### HELD-OUT (seeds 4600000+ / 4700000+; 500 series per set), frozen constants {'jmax': 3, 'num': 5, 'den': 6}, keep_ref=True
+
+#### No artifacts: 500 series, gaps per series 2.04, mean gap 4.43 s, rule {'jmax': 3, 'num': 5, 'den': 6}
+| arm | % shown (affected) | TTV median | TTV mean | TTV <= 30 s % | bias d | SD d | SD ratio vs design | abs d > 0.10 % (all shown) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| reset | 0.0 | 124 | 124.4 | 0.0 | -0.0000 | 0.0000 | 1.000 | 0.00 |
+| soft | 94.9 | 2 | 4.3 | 97.0 | +0.0002 | 0.0437 | 1.005 | 3.65 |
+
+#### Share of trials with alpha1 shown at X s after the end of the last gap
+| arm | +5 s | +10 s | +15 s | +30 s | +60 s | +90 s | +120 s |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| reset | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 62.6 |
+| soft | 89.2 | 87.6 | 87.2 | 88.0 | 93.6 | 98.4 | 99.0 |
+
+  B1: median TTV 2 s (reset 124 s), 94.9 % of the affected evaluations shown (reset 0.0 %): MET
+  B2: bias +0.0002; by 1/2/3 junctions [-0.0005, 0.001, 0.0027]: MET
+  B3: SD ratio vs design 1.005: MET
+
+B4-silent populations (shown AND not flagged `~`):
+  S soft, all: 0.00 % (0/2051; 95 % CI -0.00-0.19)
+  R reset, all: 0.00 % (0/2025; 95 % CI 0.00-0.19)
+  S soft, first two evaluations after the last junction left the window: 0.00 % (0/704; 95 % CI 0.00-0.54)
+  S windows that contain a junction or a pending junction (must be 0): 0
+  B4-silent: excess over reset +0.00 pp (edge subset +0.00 pp; upper CI of the edge share 0.54 %): MET
+
+B4-flagged (reported, not a gate): shown flagged windows, share with abs Delta > 0.10 (and the window-shift control on the same windows)
+  flagged, all: 4.12 % (657/15934; 95 % CI 3.83-4.44)
+  with a junction: 4.33 % (647/14941; 95 % CI 4.02-4.67)
+  pending junction only: 4.27 % (9/211; 95 % CI 2.26-7.91)
+  flagged by the block rule only: 0.13 % (1/782; 95 % CI 0.02-0.72)
+  1 junction(s): 3.05 % (268/8776; 95 % CI 2.71-3.43); shift control 4.09 %
+  2 junction(s): 5.81 % (282/4851; 95 % CI 5.19-6.51); shift control 5.22 %
+  3 junction(s): 7.38 % (97/1314; 95 % CI 6.09-8.92); shift control 4.72 %
+  all junction windows: soft 4.33 % vs shift control 4.51 % (old B4' excess -0.18 pp, now superseded); old literal B4 over all shown windows: 3.65 % vs reset 0.00 %
+  shown windows flagged: 88.6 % of 18002
+
+  B5a: gap-free control sessions (200): soft flags == current rule flags in 11200/11200 evaluations; 30.34 % of the windows flagged `~`: MET
+  B5b: junction-free windows of the gap sessions (2855): flagged by the block rule 27.67 % vs 27.67 % for the clean arm at the same instants (excess +0.00 pp): MET
+  reported: 100.0 % of the affected evaluations are flagged `~` (soft)
+  reported: over whole gap sessions 70.1 % of the windows flagged `~` (soft) vs 32.3 % (same sessions without the gaps)
+
+#### 2 % strap artifacts: 500 series, gaps per series 1.96, mean gap 4.51 s, rule {'jmax': 3, 'num': 5, 'den': 6}
+| arm | % shown (affected) | TTV median | TTV mean | TTV <= 30 s % | bias d | SD d | SD ratio vs design | abs d > 0.10 % (all shown) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| reset | 0.0 | 126 | 133.5 | 0.0 | +0.0021 | 0.0185 | 0.992 | 0.61 |
+| soft | 67.2 | 4 | 19.1 | 78.8 | +0.0022 | 0.0476 | 1.006 | 4.65 |
+
+#### Share of trials with alpha1 shown at X s after the end of the last gap
+| arm | +5 s | +10 s | +15 s | +30 s | +60 s | +90 s | +120 s |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| reset | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 40.8 |
+| soft | 66.2 | 62.4 | 63.0 | 65.0 | 64.6 | 66.0 | 70.2 |
+
+  B1: median TTV 4 s (reset 126 s), 67.2 % of the affected evaluations shown (reset 0.0 %): MET
+  B2: bias +0.0022; by 1/2/3 junctions [0.0019, 0.0043, -0.0041]: MET
+  B3: SD ratio vs design 1.006: MET
+
+B4-silent populations (shown AND not flagged `~`):
+  S soft, all: 0.62 % (9/1461; 95 % CI 0.32-1.17)
+  R reset, all: 0.62 % (9/1440; 95 % CI 0.33-1.18)
+  S soft, first two evaluations after the last junction left the window: 0.59 % (3/510; 95 % CI 0.20-1.72)
+  S windows that contain a junction or a pending junction (must be 0): 0
+  B4-silent: excess over reset -0.01 pp (edge subset -0.04 pp; upper CI of the edge share 1.72 %): MET
+
+B4-flagged (reported, not a gate): shown flagged windows, share with abs Delta > 0.10 (and the window-shift control on the same windows)
+  flagged, all: 5.19 % (575/11087; 95 % CI 4.79-5.61)
+  with a junction: 5.41 % (564/10429; 95 % CI 4.99-5.86)
+  pending junction only: 5.71 % (8/140; 95 % CI 2.92-10.87)
+  flagged by the block rule only: 0.58 % (3/518; 95 % CI 0.20-1.69)
+  1 junction(s): 4.41 % (287/6502; 95 % CI 3.94-4.94); shift control 5.01 %
+  2 junction(s): 6.76 % (209/3094; 95 % CI 5.92-7.69); shift control 5.62 %
+  3 junction(s): 8.16 % (68/833; 95 % CI 6.49-10.22); shift control 6.24 %
+  all junction windows: soft 5.41 % vs shift control 5.29 % (old B4' excess +0.12 pp, now superseded); old literal B4 over all shown windows: 4.65 % vs reset 0.61 %
+  shown windows flagged: 88.4 % of 12554
+
+  B5a: gap-free control sessions (200): soft flags == current rule flags in 11200/11200 evaluations; 33.56 % of the windows flagged `~`: MET
+  B5b: junction-free windows of the gap sessions (2831): flagged by the block rule 29.25 % vs 29.25 % for the clean arm at the same instants (excess +0.00 pp): MET
+  reported: 100.0 % of the affected evaluations are flagged `~` (soft)
+  reported: over whole gap sessions 68.9 % of the windows flagged `~` (soft) vs 32.7 % (same sessions without the gaps)
+
+DECISION: ADOPT (SOFT_GAP_ENABLED = true with the `~` flag); no artifacts {'B1': True, 'B2': True, 'B3': True, 'B4': True, 'B5': True}; artifacts {'B1': True, 'B2': True, 'B3': True, 'B4': True, 'B5': True}
+

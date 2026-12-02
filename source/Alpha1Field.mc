@@ -20,16 +20,18 @@ class Alpha1Field extends WatchUi.DataField {
     private var _engine as Alpha1Engine = new Alpha1Engine();
     private var _sensors as SensorManager;
     private var _fit as FitFields;
+    private var _feed as VerdictFeed = new VerdictFeed();
     private var _st as FieldState = new FieldState();
 
     private var _seconds as Number = 0;
     private var _started as Boolean = false;
     private var _errors as Number = 0;
 
-    // Gap bookkeeping: one engine gap per interruption, and none before the
-    // first beat.
-    private var _haveBeat as Boolean = false;
-    private var _afterGap as Boolean = false;
+    // The beats and holes of the queue go to the engine through BeatFeed
+    // (SPEC 1, 4.6.1). A silence of more than GAP_MS only hides the value
+    // (_stale): the engine is told when the beat comes back, or hard after
+    // G_SOFT_MS without beats.
+    private var _beats as BeatFeed;
     private var _stale as Boolean = false;
 
     // Session statistics (only while the activity timer runs).
@@ -77,7 +79,8 @@ class Alpha1Field extends WatchUi.DataField {
         }
         _cfg = Settings.load();
         _sensors = new SensorManager(_queue, _cfg);
-        _fit = new FitFields(self, _cfg.writeFitRr);
+        _fit = new FitFields(self, _cfg.writeFitRr, _cfg.fitInvalid);
+        _beats = new BeatFeed(_queue, _engine);
         loadStrings();
         applyConfig();
         initDebug();
@@ -106,13 +109,13 @@ class Alpha1Field extends WatchUi.DataField {
         _engine.reset();
         _queue.clear();
         _fit.clearStage();
+        _feed.reset();
         _fit.writeSession(0.0f, 0, 0, 0.0f);
         _fit.writeLap(Limits.FIT_NONE, Limits.FIT_NONE);
         _st.clearSpark();
         _st.trend = -2;
         _st.lapText = "";
-        _haveBeat = false;
-        _afterGap = false;
+        _beats.reset();
         _stale = false;
         _timerSec = 0;
         _validSec = 0;
@@ -155,7 +158,15 @@ class Alpha1Field extends WatchUi.DataField {
 
     public function onTimerStop() as Void {
         try {
+            _feed.markBreak();
             flushSession();
+        } catch (ex) {
+        }
+    }
+
+    public function onTimerPause() as Void {
+        try {
+            _feed.markBreak();
         } catch (ex) {
         }
     }
@@ -240,56 +251,35 @@ class Alpha1Field extends WatchUi.DataField {
     // Moves at most RR_SLOTS queued beats into the engine; the rest waits for
     // the next second.
     private function drainBeats() as Void {
-        var q = _queue;
-        if (q.takeLost() > 0) {
-            gap();
-        }
-        var n = 0;
-        while (n < Limits.RR_SLOTS && q.size() > 0) {
-            var rr = q.peekRr();
-            q.pop();
-            n += 1;
-            if (rr <= 0.0f) {
-                gap();
-            } else {
-                if (!_haveBeat) {
-                    _firstBeatSec = _seconds;
-                }
-                _haveBeat = true;
-                _afterGap = false;
-                _engine.addBeat(rr);
-            }
-        }
-    }
-
-    private function gap() as Void {
-        if (_haveBeat && !_afterGap) {
-            _afterGap = true;
-            _engine.addGap();
+        var had = _beats.haveBeat();
+        _beats.drain(Limits.RR_SLOTS);
+        if (!had && _beats.haveBeat()) {
+            _firstBeatSec = _seconds;
         }
     }
 
     // The raw beats whose verdict became final (and the gap markers) go to
     // this second's FIT arrays, as many as fit; the rest wait in the engine.
-    private function stageVerdicts() as Void {
-        var e = _engine;
-        while (_fit.hasRoom() && e.clsSize() > 0) {
-            _fit.stage(e.clsRr(), e.clsFlag());
-            e.clsPop();
-        }
+    // The firmware writes no RECORD while the activity timer is not running:
+    // then they are discarded instead, and the next recorded second starts
+    // with a GAP marker (VerdictFeed).
+    private function stageVerdicts(timerOn as Boolean) as Void {
+        _feed.feed(timerOn, _engine, _fit);
+    }
+
+    private function isTimerOn(info as Activity.Info) as Boolean {
+        var ts = info.timerState;
+        return ts != null && ts == Activity.TIMER_STATE_ON;
     }
 
     // A strap that stays connected but stops delivering beats must not leave
-    // a stale alpha1 on the screen.
+    // a stale alpha1 on the screen: after GAP_MS the value is hidden (the
+    // engine is not touched: the beat may come back within G_SOFT_MS and the
+    // window is kept), after G_SOFT_MS the window starts again.
     private function checkStale() as Void {
-        if (_sensors.msSinceLastBeat() > Limits.GAP_MS) {
-            if (!_stale) {
-                _stale = true;
-                gap();
-            }
-        } else {
-            _stale = false;
-        }
+        var ms = _sensors.msSinceLastBeat();
+        _stale = ms > Limits.GAP_MS;
+        _beats.onSilence(ms);
     }
 
     private function pushTrend(a as Float) as Void {
@@ -396,8 +386,7 @@ class Alpha1Field extends WatchUi.DataField {
         }
         var a = _engine.getAlpha1();
         pushTrend(a);
-        var ts = info.timerState;
-        if (ts != null && ts == Activity.TIMER_STATE_ON) {
+        if (isTimerOn(info)) {
             if (_lapSec >= Limits.LAP_SETTLE_S) {
                 _lapSum += a;
                 _lapCount += 1;
@@ -419,7 +408,7 @@ class Alpha1Field extends WatchUi.DataField {
         st.transitional = valid && _engine.isTransitional();
         st.alphaText = valid ? st.alpha1.format("%.2f") : "--";
         st.artifactPct = _engine.getArtifactPct();
-        st.artifactText = (_engine.getWindowBeats() > 0)
+        st.artifactText = (_engine.getWindowBeats() >= Limits.ART_DISPLAY_MIN)
             ? st.sArtifacts + " " + st.artifactPct.format("%.0f") + "%" : "";
         st.statusText = statusText();
 
@@ -469,6 +458,9 @@ class Alpha1Field extends WatchUi.DataField {
         if (reason == Alpha1Reason.ARTIFACTS || reason == Alpha1Reason.BURST) {
             return st.sArtifactsHigh;
         }
+        if (reason == Alpha1Reason.GAPS) {
+            return st.sGap;
+        }
         if (reason == Alpha1Reason.DEGENERATE) {
             return st.sFlat;
         }
@@ -512,14 +504,14 @@ class Alpha1Field extends WatchUi.DataField {
 
     private function writeFit(info as Activity.Info) as Void {
         var st = _st;
-        stageVerdicts();
+        var timerOn = isTimerOn(info);
+        stageVerdicts(timerOn);
         _fit.writeRecord(st.valid ? st.alpha1 : Limits.FIT_NONE,
                          (_engine.getWindowBeats() > 0)
                              ? st.artifactPct : Limits.FIT_NONE,
                          st.transitional ? 1 : 0);
 
-        var ts = info.timerState;
-        if (ts != null && ts == Activity.TIMER_STATE_ON) {
+        if (timerOn) {
             _timerSec += 1;
             _lapSec += 1;
             if (st.valid) {

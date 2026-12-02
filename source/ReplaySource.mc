@@ -13,13 +13,15 @@ import Toybox.Math;
 // scenario. The property debugScenario picks one (resources-debug):
 //
 //   0 demo         HR ramp 120 -> 170 bpm over 7 min, respiration, rare
-//                  artifacts, one 5 s signal gap at 6 min
+//                  artifacts, one 5 s signal gap at 6 min (shorter than
+//                  G_SOFT_MS: the window is kept and the value gets a ~)
 //   1 aerobic      steady 140 bpm, alpha1 around 1.0
 //   2 anaerobic    steady 172 bpm, alpha1 around 0.3
 //   3 transitional HR step 125 -> 175 bpm 40 s before "now"
 //   4 warm-up      steady, window empty at the start
 //   5 artifacts    steady, an artifact pair every 12 beats
-//   6 gap          steady, 8 s signal gap 12 s after "now"
+//   6 gap          steady, 8 s signal gap 12 s after "now" (longer than
+//                  G_SOFT_MS: the window starts again)
 //
 // Scenarios 1, 2, 3, 5 and 6 first feed 130 s of beats straight into the
 // engine ("pre-roll", so the screenshots do not wait two minutes), then go on

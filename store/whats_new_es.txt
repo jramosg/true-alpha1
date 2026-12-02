@@ -1,0 +1,10 @@
+Versión 0.1.0 — Lanzamiento inicial
+
+• Smoothness Priors completo (λ = 500, factorización LDL' en 10 fases) + DFA-1 en escalas 4–16 sobre ventana móvil de 120 s.
+• Corrección causal de artefactos por mediana/MAD con reconstrucción de sumas y puerta estricta < 3% (motivos explícitos: Calentando, Corte, Sin señal, Artefactos, FC baja, RR plano).
+• Marcador de transición brusca de FC (~) para señalar subidas transitorias de α1.
+• Métricas limpias de vuelta (lap_alpha1_avg descartando los primeros 120 s + lap_alpha1_end estable).
+• Flecha de tendencia en vivo, umbrales VT1/VT2 configurables y alertas hápticas con histéresis.
+• Doble radio ANT+ y BLE con selección automática y recuperación GATT.
+• 11 campos FIT de desarrollador, incluidos rr_ticks[6] crudos (ticks exactos de 1/1024 s) y veredictos rr_flag[6]. Las pausas y la autopausa se marcan como GAP; los RR crudos exigen Registro de datos = Cada segundo.
+• Diseño adaptativo Pequeño / Medio / Grande para 93 relojes Garmin (EN / ES).

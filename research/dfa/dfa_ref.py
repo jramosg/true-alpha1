@@ -83,6 +83,69 @@ def dfa_alpha1(x, scales=SCALES, both_ends=False, sp_lambda=None):
     return alpha_from_f2(dfa_f2(x, scales, both_ends), scales)
 
 
+# ------------------------------------------- soft gap (SPEC 4.6.1, v0.3)
+def dfa_f2_junc(x, junctions, scales=SCALES, skip=True):
+    """Like dfa_f2 (boxes from the start, no both_ends) but the boxes that
+    straddle a junction are skipped. A junction j (index of the first beat
+    after a signal hole) straddles box b of size n when b*n < j < (b+1)*n.
+    Returns (F^2 per scale, valid boxes per scale, grid boxes per scale).
+    skip=False is the 'glue' baseline: the hole is ignored."""
+    x = np.asarray(x, dtype=np.float64)
+    y = np.cumsum(x - x.mean())
+    N = len(y)
+    f2 = np.full(len(scales), np.nan)
+    nbv = np.zeros(len(scales), dtype=int)
+    nbg = np.zeros(len(scales), dtype=int)
+    for k, n in enumerate(scales):
+        n = int(n)
+        nb = N // n
+        nbg[k] = nb
+        if nb < 1:
+            continue
+        ok = np.ones(nb, dtype=bool)
+        if skip:
+            for j in junctions:
+                if j % n != 0 and j // n < nb:
+                    ok[j // n] = False
+        Y = y[:nb * n].reshape(nb, n)[ok]
+        nbv[k] = len(Y)
+        if len(Y) == 0:
+            continue
+        xc = np.arange(n) - (n - 1) / 2.0
+        sxx = n * (n * n - 1) / 12.0
+        d = Y - Y.mean(axis=1, keepdims=True)
+        sxy = d @ xc
+        syy = (d * d).sum(axis=1)
+        res = np.maximum(syy - sxy * sxy / sxx, 0.0)
+        f2[k] = res.sum() / Y.size
+    return f2, nbv, nbg
+
+
+def dfa_alpha1_soft(x, junctions, sp_lambda=500.0, skip=True,
+                    detrend="whole", valid_num=4, valid_den=5,
+                    scales=SCALES):
+    """Soft-gap alpha1. detrend='whole': smoothness priors over the whole
+    window as if the junction beats were adjacent (SPEC 4.6.1 option b);
+    'segments': each side of every junction detrended on its own (c).
+    Returns (alpha or nan, why) with why in {'ok', 'degenerate', 'gaps'};
+    'gaps' = some scale keeps fewer than valid_num/valid_den of its boxes."""
+    x = np.asarray(x, dtype=np.float64)
+    if sp_lambda:
+        if detrend == "segments" and len(junctions):
+            cuts = [0] + list(junctions) + [len(x)]
+            x = np.concatenate([sp_detrend(x[a:b], sp_lambda)
+                                for a, b in zip(cuts[:-1], cuts[1:])])
+        else:
+            x = sp_detrend(x, sp_lambda)
+    f2, nbv, nbg = dfa_f2_junc(x, junctions, scales, skip)
+    if np.any(nbg < 1):
+        return float("nan"), "degenerate"
+    if np.any(nbv * valid_den < nbg * valid_num) or np.any(nbv < 1):
+        return float("nan"), "gaps"
+    a = alpha_from_f2(f2, scales)
+    return a, ("ok" if math.isfinite(a) else "degenerate")
+
+
 def dfa_naive(x, scales=SCALES):
     """Independent cross-check: explicit loops, np.polyfit per box,
     explicit residuals, log10 + np.polyfit for the slope."""
@@ -224,6 +287,18 @@ class Params:
         self.TAU_SEED = 0.25     # tolerance while seeding (< K beats)
         self.TAU_PREV = 0.08     # trend path: |r - prev| <= TAU_PREV*prev
         self.TAU_WIDE = 0.30     # ... and |r - m| <= TAU_WIDE*m
+        # v0.2 rules (SPEC.md sections 4.4.1 and 4.4.2); evaluated in
+        # study_ectopic.py / study_lowhr.py
+        self.PAIR_ON = True      # compensated short-long pair rule (adopted)
+        self.TAU_DIP = 0.08      # floor of the dip tolerance of the pair rule
+        self.LOW_ON = False      # open TAU_MIN gradually at low heart rate
+                                 # (implemented, DISABLED: see REPORT 5.8)
+        self.M_LOW = 600.0       # ms: floor starts to open above this median
+        self.M_SPAN = 300.0      # ms: ... and is fully open M_SPAN above it
+        self.TAU_OPEN = 0.10     # extra floor when fully open
+        # research only (study_lowhr.py candidate, rejected: not in SPEC
+        # nor in dfa_f32.py): extra MAD_K in the normal tolerance when open
+        self.MADK_OPEN = 0.0
         for k, v in kw.items():
             if not hasattr(self, k):
                 raise KeyError(k)
@@ -262,12 +337,12 @@ class Corrector:
         if len(self.ref) > self.p.K:
             self.ref.pop(0)
 
-    def _tol(self, m, floor=None):
+    def _tol(self, m, floor=None, madk=None):
         p = self.p
         if len(self.ref) < p.K:
             return p.TAU_SEED
         mad = _median([abs(v - m) for v in self.ref])
-        t = p.MAD_K * mad / m
+        t = (p.MAD_K if madk is None else madk) * mad / m
         return min(max(t, p.TAU_MIN if floor is None else floor), p.TAU_MAX)
 
     def feed(self, rr):
@@ -297,6 +372,21 @@ class Corrector:
                 self._push_ref(v)
         return [(v, f) for v in vals]
 
+    def _book_recon(self, f, vals):
+        """Bookkeeping of a reconstruction (SPEC.md 4.5). Reconstructions
+        that keep the number of beats (ECTOPIC) enter ref like normal
+        beats: their values lie inside the sum-match band [mlo, mhi], so
+        they cannot walk ref to a 2x or 1/2x harmonic. MISSED / EXTRA /
+        OUTLIER never enter ref. All of them count towards the reseed;
+        the push comes first, so the reseed leaves ref empty."""
+        if f == F_ECTOPIC:
+            for v in vals:
+                self._push_ref(v)
+        self.n_out_run += 1
+        if self.n_out_run >= self.p.RESEED_N:
+            self.ref = []
+            self.n_out_run = 0
+
     def _step(self, final):
         p = self.p
         r0 = self.pend[0][0]
@@ -312,10 +402,26 @@ class Corrector:
                 return self._emit(1, [r0], F_OK, True)
             return self._outlier(r0, None)
         m = _median(self.ref)
-        t = self._tol(m)
+        floor, madk = p.TAU_MIN, p.MAD_K
+        if p.LOW_ON and m > p.M_LOW:
+            u = min((m - p.M_LOW) / p.M_SPAN, 1.0)
+            floor = p.TAU_MIN + p.TAU_OPEN * u
+            madk = p.MAD_K + p.MADK_OPEN * u
+        t = self._tol(m, floor, madk)
         lo, hi = m * (1.0 - t), m * (1.0 + t)
         tm = self._tol(m, p.TAU_MATCH_MIN)
         mlo, mhi = m * (1.0 - tm), m * (1.0 + tm)
+        if p.PAIR_ON and len(self.pend) >= 2:
+            # compensated short-long pair: both beats outside the dip
+            # tolerance in opposite directions and their mean is a normal
+            # beat -> ECTOPIC pair (even when each beat is within t)
+            td = self._tol(m, p.TAU_DIP)
+            r1 = self.pend[1][0]
+            if r0 < m * (1.0 - td) and r1 > m * (1.0 + td):
+                v = (r0 + r1) / 2
+                if mlo <= v <= mhi:
+                    self._book_recon(F_ECTOPIC, [v, v])
+                    return self._emit(2, [v, v], F_ECTOPIC, False)
         ok = lo <= r0 <= hi
         if not ok and p.TAU_PREV > 0 and self.prev is not None:
             ok = (abs(r0 - self.prev) <= p.TAU_PREV * self.prev and
@@ -343,8 +449,8 @@ class Corrector:
                     f = F_ECTOPIC
                 else:
                     f = F_MISSED
-                self.n_out_run = 0
-                return self._emit(j + 1, [v] * k, f, True)
+                self._book_recon(f, [v] * k)
+                return self._emit(j + 1, [v] * k, f, False)
         return self._outlier(r0, m)
 
     def _outlier(self, r0, m):
@@ -381,6 +487,18 @@ class Gate:
     CAP = 480             # ring capacity (beats)
     TRANS_BLOCK_MS = 10000.0  # transitional marker: block length (ms)
     TRANS_REL = 0.10      # flag if (max-min block HR) >= 0.10 * mean HR
+    # soft gap (SPEC.md section 4.6.1, v0.3, adopted): a hole of at most
+    # G_SOFT_MS keeps the window, the window is flagged transitional
+    SOFT_ENABLED = True   # False: every gap is a hard reset (SPEC 4.6)
+    G_SOFT_MS = 6000.0    # longest gap kept as a junction
+    JMAX = 3              # junctions allowed in one window
+    VALID_NUM = 5         # per scale, valid boxes >= VALID_NUM/VALID_DEN of
+    VALID_DEN = 6         # the grid boxes, else the gate says 'gaps'
+    # research-only knobs (not in SPEC.md): the study's variants
+    SOFT_KEEP_REF = True  # keep the reference ring across a soft gap
+    SOFT_SKIP = True      # False: glue baseline (no box skipping)
+    SOFT_DETREND = "whole"   # 'whole' (b) or 'segments' (c)
+    SOFT_FLUSH = False    # classify the pending beats instead of dropping
 
 
 class Pipeline:
@@ -398,23 +516,46 @@ class Pipeline:
         self.raw_flags = []      # all raw beats since construction
         self.mark_gap()
 
-    def mark_gap(self):
+    def mark_gap(self, gap_ms=None):
+        """Signal gap. gap_ms = measured length of the hole in ms (None or
+        negative: unknown, always a hard reset). With Gate.SOFT_ENABLED a
+        hole of at most G_SOFT_MS keeps the window (SPEC 4.6.1)."""
+        g = self.g
+        if (g.SOFT_ENABLED and gap_ms is not None
+                and 0 <= gap_ms <= g.G_SOFT_MS and self.vals):
+            c = self.corr
+            if g.SOFT_FLUSH:
+                self._append(c.flush())
+            for _, idx in c.pend:
+                c.raw_flags[idx] = F_DROPPED
+            c.pend = []
+            c.prev = None
+            c.n_out_run = 0
+            if not g.SOFT_KEEP_REF:
+                c.ref = []
+            self.jpend = True
+            return
         for _, idx in self.corr.pend:
             self.corr.raw_flags[idx] = F_DROPPED
         self.raw_flags.extend(self.corr.raw_flags)
         self.corr.reset()
         self.vals = []           # corrected beats since reset (ring CAP)
         self.flags = []
+        self.jm = []             # junction marker per corrected beat
+        self.jpend = False
         self.elapsed = 0.0       # ms of corrected RR since reset
 
     def _append(self, out):
         for v, f in out:
             self.vals.append(v)
             self.flags.append(f)
+            self.jm.append(self.jpend)
+            self.jpend = False
             self.elapsed += v
             if len(self.vals) > self.g.CAP:
                 self.vals.pop(0)
                 self.flags.pop(0)
+                self.jm.pop(0)
 
     def add_beat(self, rr):
         self._append(self.corr.feed(rr))
@@ -431,6 +572,12 @@ class Pipeline:
             acc += v
             n += 1
         return self.vals[len(self.vals) - n:], self.flags[len(self.flags) - n:]
+
+    def junctions(self, n):
+        """Indices j >= 1 (in the window of n newest beats) of beats that
+        follow a soft gap."""
+        jm = self.jm[len(self.jm) - n:]
+        return [j for j in range(1, n) if jm[j]]
 
     def transitional(self, x):
         """SPEC.md section 5.1: block mean HR over the window (oldest first),
@@ -463,6 +610,7 @@ class Pipeline:
     def evaluate(self):
         """Returns (alpha_or_None, reason, n, art_pct, transitional)."""
         g = self.g
+        self.last_J = []         # junctions of the evaluated window
         x, f = self.window()
         n = len(x)
         nf = sum(1 for v in f if v != F_OK)
@@ -472,6 +620,13 @@ class Pipeline:
             run = run + 1 if v != F_OK else 0
             best = max(best, run)
         tr = self.transitional(x)
+        self.last_tr_rule = tr   # block rule alone (diagnostics)
+        J = self.junctions(n) if g.SOFT_ENABLED else []
+        self.last_J = J          # diagnostics for the studies
+        if J or (g.SOFT_ENABLED and self.jpend):
+            tr = True            # SPEC 4.6.1: a window with a junction, or
+                                 # one still ending before a pending
+                                 # junction, is flagged transitional
         if self.elapsed < g.W_MS:
             return None, "warmup", n, art, tr
         if n < g.N_MIN:
@@ -480,6 +635,15 @@ class Pipeline:
             return None, "artifacts", n, art, tr
         if best > g.RUN_MAX:
             return None, "burst", n, art, tr
+        if J:
+            if len(J) > g.JMAX:
+                return None, "gaps", n, art, tr
+            a, why = dfa_alpha1_soft(
+                x, J, self.sp_lambda, g.SOFT_SKIP, g.SOFT_DETREND,
+                g.VALID_NUM, g.VALID_DEN)
+            if why != "ok":
+                return None, why, n, art, tr
+            return a, "ok", n, art, tr
         a = dfa_alpha1(x, both_ends=self.both_ends,
                        sp_lambda=self.sp_lambda)
         if not math.isfinite(a):

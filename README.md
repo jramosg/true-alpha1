@@ -9,8 +9,11 @@ file for offline analysis.
 **Version 0.1.0, personal beta.** Tested end to end in the Connect IQ 9.3.0
 simulator with the full validated DFA alpha1 pipeline (`source/Alpha1Engine.mc`
 ported from `research/dfa/SPEC.md`), bit-exact with the reference `float32`
-port across 18 test vectors and a 10-minute continuous stream. It has not yet
-run on a physical watch with a chest strap.
+port across the 28 research test vectors (the short signal gap included) and a
+10-minute continuous stream.
+One real run exists (a fenix 7 Pro Solar, firmware 26.09, 47 minutes, chest
+strap): see "Evidence from a real run" below. It is a single run on a single
+watch, so most of the hardware questions remain open.
 
 ## What you see
 
@@ -27,17 +30,23 @@ files):
 Colour: alpha1 at or above VT1 (0.75) green, between VT2 (0.50) and VT1 amber,
 below VT2 red, grey `--` when not valid. Colour is never the only cue: the zone
 is also printed (`AER`, `TRN`, `ANA`), with a `~` suffix when a sharp heart-rate
-change inside the 120 s window may have inflated alpha1 (`transitional`), and a
+change inside the 120 s window may have inflated alpha1 (`transitional`), or
+for about two minutes after a short signal gap (up to 6 s: the window is kept,
+the value comes back flagged while the gap is inside it), and a
 vector trend arrow (`↑` / `→` / `↓`) over recent valid evaluations. Optional
 haptic vibration alerts (*Off / Below VT1 / Below VT1 and VT2*) fire only after
 3 consecutive non-transitional evaluations below threshold, with hysteresis.
 
 When alpha1 is not valid the field shows `--` and the reason (`Searching`,
 `No RR data`, `Warm-up`, `Gap`, `No signal`, `Artifacts`, `Low HR`, `Flat RR`);
-it never shows a number it cannot stand behind and never bridges a signal gap.
-The quality gate requires a full 120 s corrected window, at least 100 beats,
-under 3 % corrected beats, and no consecutive artifact burst longer than 9
-beats.
+a number appears only when the quality gate passes: a full 120 s corrected
+window, at least 100 beats, under 3 % corrected beats, and no consecutive
+artifact burst longer than 9 beats. After 3 s without beats the field hides the
+value; a gap of up to 6 s keeps the window (nothing is interpolated across it),
+and a signal gap longer than 6 s, of unknown length or with lost beats
+restarts the window (drops of up to five beats are reconstructed as `MISSED`,
+see [docs/METHODS.md](docs/METHODS.md)). The gate is not infallible:
+ectopic beats with under about 8 % prematurity pass it (see Limitations).
 
 In a slot too small for the marker, only the value is shown. If the bezel cuts
 a round slot so that three columns do not fit, the medium layout stacks and
@@ -97,21 +106,50 @@ an RR interval first and stopping the other), `ANT+ only`, or `BLE only`.
 
 Settings (Garmin Connect app / Connect IQ): sensor mode, ANT+ strap, BLE strap,
 VT1 and VT2 thresholds, pace / speed / lap average pace, heart-rate source
-(strap falling back to watch, or watch), haptic zone alerts, and whether to
-write raw RR to the FIT. English and Spanish.
+(strap falling back to watch, or watch), haptic zone alerts, whether to write
+raw RR to the FIT, and the FIT value for "no alpha1" (the FIT invalid value by
+default, or `-1.0` for audit). English and Spanish.
 
 ## FIT file
 
-11 developer fields: per second (`RECORD`), `alpha1` (`-1.0` when invalid),
-`artifact_pct` (`-1.0` when window empty), `transitional` (`0`/`1`), and raw
-`rr_ms[6]` + `rr_flag[6]` with the engine's causal verdict (`OK`, `MISSED`,
-`EXTRA`, `ECTOPIC`, `OUTLIER`, `DROPPED`, `GAP`). Per session (`SESSION`,
+11 developer fields: per second (`RECORD`), `alpha1` (the FIT invalid value
+`FF FF FF FF` when invalid, or `-1.0` with the `fitInvalid` setting on Audit;
+Garmin Connect draws `-1.0` as a negative area), `artifact_pct` (no value when
+the window is empty, same setting), `transitional` (`0`/`1`: a sharp heart-rate change or a short signal gap in
+the window), and raw
+`rr_ticks[6]` + `rr_flag[6]` with the engine's causal verdict
+(`OK`, `MISSED`, `EXTRA`, `ECTOPIC`, `OUTLIER`, `DROPPED`, `GAP`). `rr_ticks`
+(id 11, 1/1024 s) is the raw RR as the strap's exact ticks, so replaying a file
+reproduces the watch's alpha1 bit for bit (`ticks * 1000 / 1024` is the float
+the engine saw). Recordings made with earlier builds carry `rr_ms[6]` (whole
+milliseconds, id 2, now reserved) instead; the analyzer reads both. `rr_ticks`
+replaces `rr_ms` rather than joining it: both together are 39 bytes of RECORD
+developer data and crash the simulator (27 ran on a watch; see
+[docs/FIT_FIELDS.md](docs/FIT_FIELDS.md)). Per session (`SESSION`,
 flushed periodically and on `onTimerStop()`): `alpha1_avg`, `time_below_vt1_s`,
 `time_below_vt2_s`, `valid_pct`. Per lap (`LAP`, discarding the first 120 s of
 each lap so previous-lap beats never contaminate a step test or block):
-`lap_alpha1_avg` and `lap_alpha1_end`. Names, ids, sentinel convention and the
+`lap_alpha1_avg` and `lap_alpha1_end`. Names, ids, the "no value" convention and the
 array scheme are in [docs/FIT_FIELDS.md](docs/FIT_FIELDS.md). The ids and
 names are not meant to be compatible with Intervals.icu or any other service.
+
+Two things the raw RR (`rr_ticks[6]`, `rr_flag[6]`) depends on:
+
+* **Recording must be "Every Second".** Set the watch's data recording
+  (Settings > System > Data Recording, the menu name varies by watch) to
+  *Every Second*. With *Smart* recording the watch writes sparse `RECORD`
+  messages and the per-second `rr_ticks[6]` arrays of the seconds in between are
+  never written, so beats are missing from the file. The data field cannot
+  detect this setting and gives no warning. `alpha1` on the screen is
+  unaffected.
+* **Pauses are marked.** While the activity timer is not running (manual
+  pause, auto-pause, before the start) the watch writes no `RECORD`. The
+  engine keeps running, so the live alpha1 does not change, but the beats whose
+  verdict becomes final in that time are discarded instead of staged, and the
+  first recorded second afterwards starts with a `GAP` marker (`rr_ticks` 0,
+  `rr_flag` 6) before any beat, so a reader starts a new segment instead of
+  joining the RR across the pause. The marker is also written if the engine's
+  queue ever overflows. Not yet checked on a real watch.
 
 ## Devices
 
@@ -125,9 +163,16 @@ handheld GPS units are out of scope in v0.1.0.
 
 * Tuned and evaluated for running heart rates (100–195 bpm); below ~100 bpm
   the artifact detector over-corrects and the field often shows `--`.
-* Ectopic beats with 10–15 % prematurity fall below the minimum threshold and
-  are not detected. Sharp HR changes inflate alpha1 for ~2 min (flagged with
-  `~`, not corrected).
+* Ectopic beats with 10–15 % prematurity are caught by the compensated
+  short-long pair rule (83 % sensitivity on held-out synthetic series); below
+  about 8 % they are not detected. Sharp HR changes inflate alpha1 for ~2 min
+  (flagged with `~`, not corrected). The optional opening of the tolerance
+  floor at low heart rate is implemented but off (`LOWHR_ENABLED = false`,
+  see [docs/METHODS.md](docs/METHODS.md)).
+* The artifact corrector's reference takes back beats reconstructed as ectopic
+  (same number of beats) but not missed- or extra-beat ones, which lowered the
+  false flags on real resting recordings from 30 to 18; the pre-registered
+  criterion for the held-out artifact interval was not met, see CHANGELOG.
 * No respiration rate, power, readiness, or automatic threshold detection in
   v0.1.0 (see [docs/FUTURE_IMPROVEMENTS.md](docs/FUTURE_IMPROVEMENTS.md)).
 * Further reading: [docs/STORE_LISTING.md](docs/STORE_LISTING.md) (Connect IQ
@@ -140,11 +185,14 @@ handheld GPS units are out of scope in v0.1.0.
 
 Verified (Connect IQ SDK & simulator 9.3.0; offline Python checks):
 
-* All 30 Monkey C unit tests (`scripts/run_tests.sh`) pass on `fenix7pro`,
-  `fr955`, `fenix6pro`, and `fenix8solar47mm`: 18 SPEC vectors and a 10-minute
-  stream bit-exact against `research/dfa/dfa_f32.py`, `Math.ln` accuracy, gap
-  abort semantics, 0-byte hot-path allocation, 13,632-byte engine footprint,
-  phase timing, and fuzzing.
+* All 56 Monkey C unit tests (`scripts/run_tests.sh`) pass on `fenix7pro`,
+  `fr955`, `fenix6pro`, and `fenix8solar47mm`: all 28 SPEC vectors (the short
+  signal gap of SPEC 4.6.1 included) and a 10-minute stream bit-exact against
+  `research/dfa/dfa_f32.py`, `Math.ln` accuracy, gap semantics (a short gap
+  keeps the window, a long one restarts it, an evaluation in progress
+  survives a short one, the queue-to-engine hole handling), the pair-rule and low-HR switch tests, 0-byte
+  hot-path allocation, 13,720-byte engine footprint, phase timing, and
+  fuzzing.
 * `tests/verify_project.py --build`: manifest, permissions, EN/ES strings,
   settings, FIT ids, bounded buffers, engine SPEC constants/weights/hot-path
   rules, doc trace tags, and release `.prg` builds verified free of
@@ -153,16 +201,48 @@ Verified (Connect IQ SDK & simulator 9.3.0; offline Python checks):
 * 10-phase evaluation (`Limits.ENGINE_PERIOD = 10`, refreshing every 10 s)
   gives a 4x–12x margin against the simulator's `compute()` watchdog.
 
-Not verified (needs a real strap and watch on a run):
+Evidence from a real run (one run: fenix 7 Pro Solar, firmware 26.09, 47
+minutes, 10 laps of 1 km at about 5:00 to 5:40 /km, heart rate 115 to 139 bpm):
 
-* ANT+ and BLE reception inside a data field (adapted from TrueHRV's receivers
-  which worked in a watch app on a fenix 7 Pro, not yet tested in a data
-  field), including battery page/service readouts.
-* ANT+ channel availability while the watch has its own sensors open.
-* The `compute()` watchdog and timing on physical watch hardware.
-* Real-watch FIT output (array serialization, `-1.0` chart handling in Garmin
-  Connect, long-run file size) and whether `compute()` runs while the field is
-  off-screen.
+* The field ran at 1 Hz for the whole run with no gap in the 2 833 `RECORD`s,
+  and the 11 developer fields were written (the `rr_ms[6]` / `rr_flag[6]` arrays
+  serialised correctly; file size 291 KiB for 47 minutes).
+* RR reception inside a data field worked: 6 082 beats stored (2.15 per second,
+  never more than 5 in one record). According to the runner, the strap was
+  connected to the watch over BLE and to the field over ANT+ at the same time.
+* `compute()` kept running while the field was off-screen: the runner switched
+  data screens many times and the recording stayed continuous (the number and
+  length of the switches were not logged).
+* Garmin Connect draws the `-1.0` sentinel as a filled negative area on its
+  "DFA alpha1" graph (axis -2 to 2) for the warm-up and for the seconds hidden by
+  the quality gate, which distorts the chart. The default for seconds without a
+  valid alpha1 is therefore now the FIT "invalid" value (setting *FIT value when
+  no alpha1*, `Audit: -1.0` is still selectable). How Connect draws that value
+  has not been observed yet.
+* The 10-phase evaluation published a value every 10 s (258 publications,
+  median spacing 10 s). alpha1 was valid for 90.7 % of the run; the first value
+  came at 155 s (artifacts of 11 to 14 % in the first 100 s) and one 109 s
+  stretch was hidden by the artifact gate (3.4 % against the 3 % limit).
+* The pause/gap marker path ran: one `GAP` (flag 6) at 1 s, from beats received
+  before the timer started.
+* Replaying the stored beats through the float32 port reproduces what the watch
+  published: with the RR reconstructed from 1/1024 s ticks (the FIT stores
+  rounded milliseconds), 43 % of the published values are bit-identical and 94 %
+  differ by less than 0.001 (maximum 0.002); blocks of the run where no RR falls
+  in an ambiguous millisecond bin are 100 % identical. This checks the port, not
+  the physiology.
+
+Not verified (needs more runs, other straps or other tests):
+
+* ANT+ for the field while the watch also uses ANT+ for the same strap (the run
+  above had the watch on BLE), and the field over BLE.
+* The `compute()` watchdog margin on hardware (the field was not killed during
+  the run, but no per-phase time is recorded).
+* How Garmin Connect draws the FIT invalid value (needs one run with the new
+  default), the new `rr_ticks[6]` field on a watch (the run above used the
+  previous layout with `rr_ms[6]`), and the limit of developer data per `RECORD`
+  message on a watch (27 bytes worked there; the simulator crashes at 39).
+* Pauses and auto-pause on hardware, and any comparison with an ECG or Kubios.
 
 ## Working on it
 

@@ -35,15 +35,33 @@ def ms_of(ticks):
 
 
 def build(name, desc, ticks, eval_after, gaps=(), expect_reason=None,
-          expect_trans=None):
+          expect_trans=None, expect_flag=None, expect_clean=False,
+          lowhr=None, soft=None, gap_ms=None):
+    """lowhr: None = default configuration; True/False = vector recorded
+    with the optional low-HR opening rule (SPEC 4.4.2) switched on/off,
+    stored in the JSON as config.LOWHR_ENABLED. soft: same for the soft
+    gap mode (SPEC 4.6.1, config.SOFT_GAP_ENABLED); gap_ms maps the index
+    of a beat preceded by mark_gap to the measured hole length in ms
+    (missing = -1 = unknown = hard reset)."""
     rr = ms_of(ticks)
-    q, ev32 = F.run_vector(rr, eval_after, gaps)
-    p = D.Pipeline()
+    gm = dict(gap_ms or {})
+    old = F.LOWHR_ENABLED, F.SOFT_GAP_ENABLED
+    if lowhr is not None:
+        F.LOWHR_ENABLED = lowhr
+    if soft is not None:
+        F.SOFT_GAP_ENABLED = soft
+    try:
+        q, ev32 = F.run_vector(rr, eval_after, gaps, gm)
+    finally:
+        F.LOWHR_ENABLED, F.SOFT_GAP_ENABLED = old
+    p = D.Pipeline(D.Params(LOW_ON=lowhr) if lowhr is not None else None,
+                   g=(type("G", (D.Gate,), dict(SOFT_ENABLED=soft))
+                      if soft is not None else D.Gate))
     ev64 = []
     evs, gps = set(eval_after), set(gaps)
     for i, v in enumerate(rr):
         if i in gps:
-            p.mark_gap()
+            p.mark_gap(gm.get(i, -1))
         p.add_beat(float(v))
         if i in evs:
             ev64.append(p.evaluate())
@@ -64,13 +82,25 @@ def build(name, desc, ticks, eval_after, gaps=(), expect_reason=None,
     if expect_reason:
         got = [e["reason"] for e in evals]
         assert expect_reason in got, (name, got)
+    if expect_clean:
+        assert not any(q.raw_flags), (name, "expected no flags")
+    if expect_flag is not None:
+        assert expect_flag in q.raw_flags, (name, "flag", expect_flag)
     if expect_trans is not None:
         shown = [e["transitional"] for e in evals if e["show"]]
         assert shown and all(t == expect_trans for t in shown), (name, shown)
     vec = {
         "name": name, "description": desc,
+        **({"config": {**({"LOWHR_ENABLED": bool(lowhr)}
+                           if lowhr is not None else {}),
+                       **({"SOFT_GAP_ENABLED": bool(soft)}
+                          if soft is not None else {})}}
+           if lowhr is not None or soft is not None else {}),
         "input": {"rr_ticks": ticks, "rr_ms": [float(v) for v in rr],
                   "mark_gap_before_beat": sorted(gaps),
+                  **({"mark_gap_ms": [int(gm.get(i, -1))
+                                      for i in sorted(gaps)]}
+                     if gm else {}),
                   "evaluate_after_beat": sorted(eval_after)},
         "expected": {
             "raw_flags": q.raw_flags,
@@ -88,11 +118,11 @@ def build(name, desc, ticks, eval_after, gaps=(), expect_reason=None,
 
 
 def synth(seed, dur, hr, a, sd=0.02, kind="steady", rsa=0.0, resp=0.5,
-          rate=0.0, mix=None):
+          rate=0.0, mix=None, prem=(0.15, 0.35)):
     rng = np.random.default_rng(seed)
     rr = G.make_rr(rng, dur, hr, a, sd, kind, rsa, resp)
     if rate:
-        rr, _, _ = G.inject(rng, rr, rate, mix or G.MIX_DEV)
+        rr, _, _ = G.inject(rng, rr, rate, mix or G.MIX_DEV, prem)
     return ticks_of(rr)
 
 
@@ -109,6 +139,31 @@ def sprint_offset(t):
 
 def every(n_beats, step, start):
     return list(range(start, n_beats, step))
+
+
+def with_holes(ticks, holes):
+    """Remove the beats lost in signal holes. holes = [(i, target_ms)] with
+    i the index (in the ORIGINAL list) of the first lost beat, ascending.
+    The hole length is the time from the last kept beat before it to the
+    first kept beat after it (what the engine measures by clock): the
+    smallest k such that sum(rr[i..i+k]) >= target_ms beats are lost.
+    Returns (ticks, gaps, gap_ms) with gaps = indices (in the NEW list) of
+    the first beat after each hole and gap_ms their measured lengths."""
+    out = list(ticks)
+    shift = 0
+    gaps, gms = [], {}
+    for i, target in holes:
+        j = i - shift
+        acc, k = 0.0, 0
+        while acc < target:
+            acc += out[j + k] * 1000.0 / 1024.0
+            k += 1
+        # beats j .. j+k-2 are lost; beat j+k-1 arrives after the hole
+        del out[j:j + k - 1]
+        gaps.append(j)
+        gms[j] = int(round(acc))
+        shift += k - 1
+    return out, gaps, gms
 
 
 def main():
@@ -179,6 +234,91 @@ def main():
                      "steady HR 140: value shown, not transitional", t,
                      [n - 60, n - 30, n - 1], expect_reason="ok",
                      expect_trans=False))
+    # ---- v0.2: compensated short-long pair rule (SPEC 4.4.1)
+    t = synth(31, 200, 150, 0.8, rate=1.5, mix={"ectopic": 1.0},
+              prem=(0.10, 0.15))
+    out.append(build("19_ectopic_mild",
+                     "1.5 % mild ectopic pairs (prematurity 10-15 %): "
+                     "flagged by the pair rule, value shown",
+                     t, every(len(t), 25, 320), expect_reason="ok",
+                     expect_flag=F.ECTOPIC))
+    t = synth(32, 200, 150, 0.8, rate=4.0, mix={"ectopic": 1.0},
+              prem=(0.10, 0.15))
+    out.append(build("20_ectopic_mild_gated",
+                     "4 % mild ectopic pairs: detected, so the gate hides "
+                     "the value (reason artifacts)",
+                     t, every(len(t), 25, 320), expect_reason="artifacts",
+                     expect_flag=F.ECTOPIC))
+    # ---- v0.2: low-HR opening of the tolerance floor (SPEC 4.4.2)
+    t = synth(44, 300, 66, 0.8, sd=0.02, rsa=0.11 * 909.0, resp=0.2)
+    out.append(build("21_lowhr_strong_rsa",
+                     "OPTIONAL rule on (config.LOWHR_ENABLED): 66 bpm, RSA "
+                     "amplitude 11 %: no false alarms thanks to the opened "
+                     "floor, value shown",
+                     t, every(len(t), 25, 150), expect_reason="ok",
+                     expect_clean=True, lowhr=True))
+    t = synth(51, 300, 80, 0.8, sd=0.02, rsa=0.05 * 750.0, resp=0.25,
+              rate=2.0, mix=G.MIX_HELD, prem=(0.10, 0.40))
+    out.append(build("22_lowhr_rsa_artifacts",
+                     "OPTIONAL rule on (config.LOWHR_ENABLED): 80 bpm, RSA "
+                     "5 %, 2 % artifacts (held-out mix): still detected "
+                     "with the opened floor",
+                     t, every(len(t), 25, 150), expect_flag=F.MISSED,
+                     lowhr=True))
+    t = synth(44, 300, 66, 0.8, sd=0.02, rsa=0.11 * 909.0, resp=0.2)
+    out.append(build("23_lowhr_strong_rsa_default",
+                     "DEFAULT configuration, same series as vector 21 "
+                     "(opening off): 2 isolated ECTOPIC beats and the value "
+                     "is shown at every evaluation (with the previous rule, "
+                     "ECTOPIC reconstructions kept out of ref: 12 flagged "
+                     "beats and a hidden value at the last evaluation)",
+                     t, every(len(t), 25, 150), expect_reason="ok",
+                     expect_flag=F.ECTOPIC))
+    # ---- v0.3: soft gap (SPEC 4.6.1), default behaviour
+    t0 = synth(61, 270, 150, 0.8)
+    t, gaps, gms = with_holes(t0, [(420, 4200)])
+    ev = [gaps[0] - 1, gaps[0], gaps[0] + 10, gaps[0] + 40] + every(
+        len(t), 25, gaps[0] + 75)
+    out.append(build("24_soft_gap_basic",
+                     "one 4.4 s hole at 150 bpm keeps the window: alpha1 "
+                     "shown right after it, flagged transitional while the "
+                     "junction (or a pending one) is in the window (boxes "
+                     "straddling it skipped), unflagged once it has left",
+                     t, ev, gaps=gaps, gap_ms=gms, expect_reason="ok"))
+    out.append(build("25_soft_gap_unknown_length",
+                     "same input as vector 24 but the length of the hole is "
+                     "unknown (mark_gap_ms = -1: sensor change, "
+                     "reconnection): hard reset, reason warmup for the next "
+                     "120 s",
+                     t, ev, gaps=gaps, gap_ms={g: -1 for g in gaps},
+                     expect_reason="warmup"))
+    t0 = synth(62, 480, 140, 0.8)
+    t, gaps, gms = with_holes(t0, [(420, 3400), (500, 5000), (580, 5500),
+                                   (660, 3600), (1000, 7200)])
+    ev = [g + d for g in gaps for d in (0, 6)] + every(len(t), 40, 400)
+    out.append(build("26_soft_gap_many",
+                     "holes of ~3.4, 5.1, 5.6, 3.8 s "
+                     "(fourth junction in the window: reason gaps, more "
+                     "than JMAX) and 7.2 s (longer than G_SOFT: hard reset, "
+                     "reason warmup)",
+                     t, sorted(set(ev)), gaps=gaps, gap_ms=gms,
+                     expect_reason="gaps"))
+    t0 = synth(63, 260, 155, 0.75, rate=2.0, mix=G.MIX_HELD,
+               prem=(0.10, 0.40))
+    t, gaps, gms = with_holes(t0, [(440, 4600), (520, 3300)])
+    out.append(build("27_soft_gap_artifacts",
+                     "two holes with 2 % artifacts around them: pending "
+                     "beats dropped, reference kept, prev forgotten",
+                     t, every(len(t), 20, 380) + [gaps[0], gaps[1]],
+                     gaps=gaps, gap_ms=gms, expect_flag=F.DROPPED))
+    t0 = synth(64, 440, 55, 0.8, sd=0.03)
+    t, gaps, gms = with_holes(t0, [(190, 3500), (230, 4200)])
+    out.append(build("28_soft_gap_few_boxes",
+                     "55 bpm (N ~ 110), two junctions: at some scales fewer "
+                     "than 5/6 of the boxes stay, reason gaps; alpha1 once "
+                     "the first one has aged out",
+                     t, every(len(t), 10, gaps[1] + 5), gaps=gaps,
+                     gap_ms=gms, expect_reason="gaps"))
     print(f"{len(out)} vectors written to {VEC}")
     for v in out:
         ev = v["expected"]["evaluations"]

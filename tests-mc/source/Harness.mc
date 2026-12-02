@@ -50,12 +50,13 @@ module Harness {
         var s = new Session(v);
         var ticks = v["ticks"] as Array<Number>;
         var gaps = v["gaps"] as Array<Number>;
+        var gapMs = v["gapMs"] as Array<Number>;
         var eAfter = v["eAfter"] as Array<Number>;
         var gi = 0;
         var ei = 0;
         for (var i = 0; i < ticks.size(); i += 1) {
             while (gi < gaps.size() && gaps[gi] == i) {
-                s.gap();
+                s.gap(gapMs[gi]);
                 gi += 1;
             }
             s.beat(ticks[i]);
@@ -78,6 +79,7 @@ module Harness {
         var s = new Session(v);
         var ticks = v["ticks"] as Array<Number>;
         var gaps = v["gaps"] as Array<Number>;
+        var gapMs = v["gapMs"] as Array<Number>;
         var perTick = v["perTick"] as Array<Number>;
         var eDone = v["eDone"] as Array<Number>;
         var eTick = v["eTick"] as Array<Number>;
@@ -88,7 +90,7 @@ module Harness {
         for (var c = 0; c < perTick.size(); c += 1) {
             for (var k = 0; k < perTick[c]; k += 1) {
                 while (gi < gaps.size() && gaps[gi] == bi) {
-                    s.gap();
+                    s.gap(gapMs[gi]);
                     gi += 1;
                 }
                 s.beat(ticks[bi]);
@@ -184,6 +186,12 @@ class Session {
         for (var i = 0; i < _got.size(); i += 1) {
             _got[i] = -1;
         }
+        // A vector recorded with the optional low-HR rule on (SPEC 4.4.2,
+        // config.LOWHR_ENABLED in its JSON) is replayed with it on; the
+        // others use the engine's own default.
+        if (v.hasKey("lowHr")) {
+            eng.setLowHrForTest((v["lowHr"] as Number) == 1);
+        }
     }
 
     public function beat(ticks as Number) as Void {
@@ -191,8 +199,9 @@ class Session {
         sync();
     }
 
-    public function gap() as Void {
-        eng.addGap();
+    // gapMs: the length of the hole in ms, -1 when unknown (SPEC 4.6, 4.6.1).
+    public function gap(gapMs as Number) as Void {
+        eng.markGap(gapMs);
         sync();
     }
 

@@ -22,6 +22,8 @@ module Alpha1Reason {
     const ARTIFACTS = 3;   // 3 % or more of the window was corrected
     const BURST = 4;       // more than RUN_MAX corrected beats in a row
     const DEGENERATE = 5;  // no fluctuation to measure (constant RR)
+    const GAPS = 6;        // short signal gaps inside the window leave too
+                           // little of it to measure (SPEC 4.6.1)
 }
 
 // DFA alpha1 of the last 120 s of RR, with the causal artifact corrector,
@@ -36,8 +38,10 @@ module Alpha1Reason {
 //   addBeat(rrMs)  once per beat. The verdict of a raw beat needs LOOK = 5
 //                  more beats, so it is final ~2 s later: read it from the
 //                  classified queue (clsSize / clsRr / clsFlag / clsPop).
-//   addGap()       the signal was lost: nothing is bridged, the window starts
-//                  again (SPEC 4.6).
+//   markGap(ms)    the signal was lost for ms (-1: unknown). Up to G_SOFT_MS
+//                  the window is kept and the beat after the hole carries a
+//                  junction mark (SPEC 4.6.1); in any other case nothing is
+//                  bridged and the window starts again (SPEC 4.6).
 //   tick()         once per compute(): one evaluation phase per call, an
 //                  evaluation every ENGINE_PERIOD (10) calls. P0 = snapshot,
 //                  transitional marker, gate and centring; P1 = LDL' of the
@@ -61,6 +65,26 @@ class Alpha1Engine {
     static const TAU_MIN = 0.15f;
     static const TAU_MATCH_MIN = 0.04f;
     static const TAU_MAX = 0.30f;
+    // 4.4.1 compensated short-long pair rule: adopted. 4.4.2 low heart rate
+    // opening of the TAU_MIN floor: implemented, validated, OFF by default
+    // (it breaks the harmonic-lock test, SPEC 4.4.2). classify() reads the
+    // pair flag here and the low-HR one from the member _lowHr (set from
+    // LOWHR_ENABLED), which only the unit tests may change.
+    static const PAIR_ENABLED = true;
+    static const TAU_DIP = 0.08f;
+    static const LOWHR_ENABLED = false;
+    static const M_LOW = 600.0f;
+    static const M_SPAN = 300.0f;
+    static const TAU_OPEN = 0.10f;
+    // 4.6.1 short signal gap: adopted (the window survives a hole of up to
+    // G_SOFT_MS and every window with a junction is transitional).
+    static const SOFT_GAP_ENABLED = true;
+    static const G_SOFT_MS = 6000;
+    static const JMAX = Limits.ENGINE_JMAX;
+    static const VALID_NUM = 5;
+    static const VALID_DEN = 6;
+    // Bit 7 of the per-beat flag byte: "this beat follows a gap".
+    static const JUNC = 0x80;
     static const MAD_K = 3.0f;
     static const TAU_SEED = 0.25f;
     static const TAU_PREV = 0.08f;
@@ -109,6 +133,10 @@ class Alpha1Engine {
     private var _prev as Float = 0.0f;
     private var _hasPrev as Boolean = false;
     private var _outRun as Number = 0;
+    // The next corrected beat follows a short gap (SPEC 4.6.1).
+    private var _juncPending as Boolean = false;
+    // SPEC 4.4.2 switch: LOWHR_ENABLED, i.e. off in the product.
+    private var _lowHr as Boolean = LOWHR_ENABLED;
 
     // Corrected beats (ring) and the time they cover.
     private var _ring as Array<Float> = new [Limits.ENGINE_CAP] as Array<Float>;
@@ -138,6 +166,11 @@ class Alpha1Engine {
     private var _phase as Number = 0;
     private var _tickN as Number = 0;
     private var _en as Number = 0;
+    // Junctions of the window being evaluated (indices into it), taken in P0
+    // and read by the scale phases.
+    private var _junc as Array<Number> =
+        new [Limits.ENGINE_JMAX] as Array<Number>;
+    private var _jn as Number = 0;
     private var _eArt as Float = 0.0f;
     private var _eTrans as Boolean = false;
     private var _scale as Number = 0;
@@ -173,6 +206,9 @@ class Alpha1Engine {
         for (var i = 0; i < Limits.ENGINE_OUT; i += 1) {
             _clsRr[i] = 0.0f;
         }
+        for (var i = 0; i < Limits.ENGINE_JMAX; i += 1) {
+            _junc[i] = 0;
+        }
     }
 
     // A new activity: everything starts again, the beat counter included.
@@ -190,6 +226,14 @@ class Alpha1Engine {
         showNothing();
     }
 
+    // TEST ONLY ((:debug): not in the release build): the vectors recorded
+    // with the optional low-HR rule on (config.LOWHR_ENABLED, SPEC 4.4.2) need
+    // it. Nothing in source/ calls it, so the product keeps LOWHR_ENABLED.
+    (:debug)
+    public function setLowHrForTest(on as Boolean) as Void {
+        _lowHr = on;
+    }
+
     // --- per beat (SPEC 4) ---
 
     // rrMs: one RR in ms, (ticks * 1000) / 1024 as the receivers compute it.
@@ -203,13 +247,31 @@ class Alpha1Engine {
         }
     }
 
-    // SPEC 4.6. The pending raw beats are dropped, the window is emptied and
-    // an evaluation in progress is thrown away: nothing is interpolated.
-    public function addGap() as Void {
+    // SPEC 4.6 and 4.6.1. The signal was lost for gapMs ms (-1: unknown, e.g.
+    // a reconnection). The pending raw beats are dropped and a GAP marker goes
+    // to the FIT queue in every case. A hole of at most G_SOFT_MS with a window
+    // to keep (4.6.1) is a junction: the window, the reference and the clock
+    // of the window stay, the next corrected beat is marked, whatever is
+    // shown stays shown with the transitional mark and an evaluation in
+    // progress goes on (its snapshot is independent; its result is marked
+    // too, it arrives after the hole). Anything else is the hard reset: the
+    // window is emptied, an evaluation in progress is thrown away and nothing
+    // is interpolated.
+    public function markGap(gapMs as Number) as Void {
         for (var j = 0; j < _pendN; j += 1) {
             clsPush(_pend[j], BeatFlag.DROPPED);
         }
         clsPush(0.0f, BeatFlag.GAP);
+        if (SOFT_GAP_ENABLED && gapMs >= 0 && gapMs <= G_SOFT_MS
+                && _ringN > 0) {
+            _pendN = 0;
+            _hasPrev = false;
+            _outRun = 0;
+            _juncPending = true;
+            _trans = true;
+            _eTrans = true;
+            return;
+        }
         clearStream();
         _afterGap = true;
         showNothing();
@@ -225,6 +287,7 @@ class Alpha1Engine {
         _ringHead = 0;
         _elapsed = 0.0f;
         _full = false;
+        _juncPending = false;
         _phase = 0;
     }
 
@@ -290,16 +353,42 @@ class Alpha1Engine {
             return;
         }
         var m = medianOf(_ref, _refN, false, 0.0f);
-        // tol() of the SPEC twice with one MAD: same values, one sort less.
+        // 4.4.2: the floor of the normal tolerance opens at low heart rate.
+        var floor = TAU_MIN;
+        if (_lowHr && m > M_LOW) {
+            var u = (m - M_LOW) / M_SPAN;
+            if (u > 1.0f) {
+                u = 1.0f;
+            }
+            floor = TAU_MIN + (TAU_OPEN * u);
+        }
+        // tol() of the SPEC three times (floor, TAU_MATCH_MIN, TAU_DIP) with
+        // one MAD: same values, two sorts less (SPEC 4.2).
         var seeded = (_refN < K);
         var tb = TAU_SEED;
         var t = TAU_SEED;
         if (!seeded) {
             tb = (MAD_K * medianOf(_ref, _refN, true, m)) / m;
-            t = clampTol(tb, TAU_MIN);
+            t = clampTol(tb, floor);
         }
+        var tm = seeded ? TAU_SEED : clampTol(tb, TAU_MATCH_MIN);
         var lo = (1.0f - t) * m;
         var hi = (1.0f + t) * m;
+        var mlo = (1.0f - tm) * m;
+        var mhi = (1.0f + tm) * m;
+        // 4.4.1 compensated pair: a dip below the normal band followed by a
+        // rise above it whose mean keeps the period is one ectopic pair.
+        if (PAIR_ENABLED && _pendN >= 2) {
+            var td = seeded ? TAU_SEED : clampTol(tb, TAU_DIP);
+            var r1 = pend[1];
+            if (r0 < (1.0f - td) * m && r1 > (1.0f + td) * m) {
+                var pv = (r0 + r1) / 2.0f;
+                if (pv >= mlo && pv <= mhi) {
+                    accept(2, pv, 2, BeatFlag.ECTOPIC);
+                    return;
+                }
+            }
+        }
         var ok = (r0 >= lo && r0 <= hi);
         if (!ok && _hasPrev) {
             ok = ((r0 - _prev).abs() <= TAU_PREV * _prev)
@@ -312,9 +401,6 @@ class Alpha1Engine {
             return;
         }
         // Reconstruction by sums.
-        var tm = seeded ? TAU_SEED : clampTol(tb, TAU_MATCH_MIN);
-        var mlo = (1.0f - tm) * m;
-        var mhi = (1.0f + tm) * m;
         var acc = 0.0f;
         var last = (_pendN < LOOK + 1) ? _pendN : (LOOK + 1);
         for (var j = 0; j < last; j += 1) {
@@ -343,9 +429,27 @@ class Alpha1Engine {
         consume(c, flag);
         for (var i = 0; i < k; i += 1) {
             appendOut(v, flag);
-            refPush(v);
         }
-        _outRun = 0;
+        if (flag == BeatFlag.OK) {
+            refPush(v);
+            _outRun = 0;
+        } else {
+            // SPEC 4.5: only an ECTOPIC reconstruction (same number of
+            // beats, v inside the match band) goes back into the reference,
+            // k times, before the reseed check: if that fires, ref is empty.
+            // MISSED, EXTRA and OUTLIER never enter it.
+            if (flag == BeatFlag.ECTOPIC) {
+                for (var i = 0; i < k; i += 1) {
+                    refPush(v);
+                }
+            }
+            _outRun += 1;
+            if (_outRun >= RESEED_N) {
+                _refN = 0;
+                _refHead = 0;
+                _outRun = 0;
+            }
+        }
     }
 
     private function outlier(hasM as Boolean, m as Float) as Void {
@@ -386,7 +490,8 @@ class Alpha1Engine {
 
     private function appendOut(v as Float, flag as Number) as Void {
         _ring[_ringHead] = v;
-        _flags[_ringHead] = flag;
+        _flags[_ringHead] = _juncPending ? (flag | JUNC) : flag;
+        _juncPending = false;
         _ringHead += 1;
         if (_ringHead == CAP) {
             _ringHead = 0;
@@ -441,8 +546,9 @@ class Alpha1Engine {
     }
 
     // Phase P0: snapshot of the window (newest beats whose sum is at most
-    // W_MS), % of corrected beats, longest run, transitional marker (5.1),
-    // the gate (steps 1 to 4) and, if it passes, the centring (E1).
+    // W_MS), % of corrected beats, longest run, junctions (4.6.1),
+    // transitional marker (5.1), the gate (steps 1 to 4 and 4b) and, if it
+    // passes, the centring (E1).
     public function startEvaluation() as Void {
         var ring = _ring;
         var flags = _flags;
@@ -474,10 +580,21 @@ class Alpha1Engine {
         var tc = 0;
         var hi = -1.0f;
         var lo = 1.0e9f;
+        var jn = 0;
+        var jover = false;
         for (var j = 0; j < n; j += 1) {
             var v = ring[p];
             x[j] = v;
-            if (flags[p] != BeatFlag.OK) {
+            var fl = flags[p];
+            if ((fl & JUNC) != 0 && j > 0) {
+                if (jn < JMAX) {
+                    _junc[jn] = j;
+                    jn += 1;
+                } else {
+                    jover = true;
+                }
+            }
+            if ((fl & 0x7F) != BeatFlag.OK) {
                 nf += 1;
                 run += 1;
                 if (run > best) {
@@ -522,6 +639,11 @@ class Alpha1Engine {
             var mean = (60000.0f * tc.toFloat()) / tt;
             trans = ((hi - lo) >= (TRANS_REL * mean));
         }
+        // 4.6.1: a hole inside the window, or one right after its end.
+        if (jn > 0 || jover || _juncPending) {
+            trans = true;
+        }
+        _jn = jn;
         var art = (n > 0) ? ((100.0f * nf.toFloat()) / n.toFloat()) : 100.0f;
 
         var reason = Alpha1Reason.OK;
@@ -533,6 +655,8 @@ class Alpha1Engine {
             reason = Alpha1Reason.ARTIFACTS;
         } else if (best > RUN_MAX) {
             reason = Alpha1Reason.BURST;
+        } else if (jover) {
+            reason = Alpha1Reason.GAPS;
         }
         if (reason != Alpha1Reason.OK) {
             _phase = 0;
@@ -695,6 +819,7 @@ class Alpha1Engine {
     private function scales(last as Number) as Boolean {
         var n = _en;
         var x = _x;
+        var jn = _jn;
         while (_scale <= last) {
             var sc = _scale + SCALE_MIN;
             var nb = n / sc;
@@ -702,8 +827,21 @@ class Alpha1Engine {
             var half = (sc - 1).toFloat() * 0.5f;
             var scf = sc.toFloat();
             var tot = 0.0f;
+            var nbv = 0;
             for (var b = 0; b < nb; b += 1) {
                 var base = b * sc;
+                // 4.6.1: a box that straddles a junction is left out.
+                var skip = false;
+                for (var q = 0; q < jn; q += 1) {
+                    var jj = _junc[q];
+                    if (jj > base && jj < base + sc) {
+                        skip = true;
+                    }
+                }
+                if (skip) {
+                    continue;
+                }
+                nbv += 1;
                 var sy = 0.0f;
                 for (var j = 0; j < sc; j += 1) {
                     sy = sy + x[base + j];
@@ -724,7 +862,13 @@ class Alpha1Engine {
                 }
                 tot = tot + res;
             }
-            var ms = tot / (nb * sc).toFloat();
+            // 4.6.1: at least VALID_NUM / VALID_DEN of the boxes must be left.
+            if (nbv * VALID_DEN < nb * VALID_NUM) {
+                _phase = 0;
+                publish(false, 0.0f, Alpha1Reason.GAPS, n, _eArt, _eTrans);
+                return false;
+            }
+            var ms = tot / (nbv * sc).toFloat();
             if (!(ms > MS_MIN)) {
                 _phase = 0;
                 publish(false, 0.0f, Alpha1Reason.DEGENERATE, n, _eArt,
@@ -831,7 +975,8 @@ class Alpha1Engine {
         return _ring[(_ringHead - 1 - k + CAP) % CAP];
     }
 
+    // The verdict of the k-th newest corrected beat (JUNC masked off).
     public function correctedFlagBack(k as Number) as Number {
-        return _flags[(_ringHead - 1 - k + CAP) % CAP];
+        return _flags[(_ringHead - 1 - k + CAP) % CAP] & 0x7F;
     }
 }

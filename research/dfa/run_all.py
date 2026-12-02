@@ -3,7 +3,9 @@
     python3 -B research/dfa/run_all.py
 
 Writes results/*.txt, results/artifacts_tuning.json, vectors/*.json and
-runs tests/test_dfa.py. Fixed seeds everywhere; ~5-8 min on 10 cores.
+runs tests/test_dfa.py. Fixed seeds everywhere; ~45 min on 10 cores
+(study_ectopic.py and study_lowhr.py are the long ones: tuning + two
+held-out stages each; study_softgap.py takes ~2 min).
 """
 import os
 import subprocess
@@ -12,7 +14,9 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEPS = ["study_estimator.py", "study_artifacts.py",
-         "study_transitional.py", "study_f32.py",
+         "study_ectopic.py", "study_lowhr.py",
+         "study_transitional.py", "study_softgap.py",
+         "study_softgap2.py", "study_f32.py",
          "make_vectors.py", os.path.join("tests", "test_dfa.py")]
 
 

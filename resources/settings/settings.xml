@@ -52,5 +52,11 @@
         <setting propertyKey="@Properties.writeFitRr" title="@Strings.SetWriteRr">
             <settingConfig type="boolean"/>
         </setting>
+        <setting propertyKey="@Properties.fitInvalid" title="@Strings.SetFitInvalid">
+            <settingConfig type="list">
+                <listEntry value="1">@Strings.SetFitInvalidCompat</listEntry>
+                <listEntry value="0">@Strings.SetFitInvalidAudit</listEntry>
+            </settingConfig>
+        </setting>
     </settings>
 </resources>

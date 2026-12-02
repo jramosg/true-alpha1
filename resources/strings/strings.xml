@@ -22,9 +22,9 @@
         <string id="StatusFlat">Flat RR</string>
         <string id="UnitBpm">bpm</string>
         <string id="UnitPct">%</string>
-        <string id="UnitMs">ms</string>
         <string id="UnitAlpha1">alpha1</string>
         <string id="UnitFlag">flag</string>
+        <string id="UnitTicks">1/1024 s</string>
         <string id="UnitSec">s</string>
         <string id="UnitPaceKm">/km</string>
         <string id="UnitPaceMi">/mi</string>
@@ -34,8 +34,8 @@
         <!-- FIT developer fields -->
         <string id="FitAlpha1Label">DFA alpha1</string>
         <string id="FitArtifactLabel">RR artifacts</string>
-        <string id="FitRrLabel">RR intervals</string>
         <string id="FitRrFlagLabel">RR flags</string>
+        <string id="FitRrTicksLabel">RR ticks</string>
         <string id="FitAlpha1AvgLabel">Avg DFA alpha1</string>
         <string id="FitBelowVt1Label">Time below VT1</string>
         <string id="FitBelowVt2Label">Time below VT2</string>
@@ -71,5 +71,8 @@
         <string id="SetAlertVt1">Below VT1</string>
         <string id="SetAlertVt1Vt2">Below VT1 and VT2</string>
         <string id="SetWriteRr">Write raw RR to FIT</string>
+        <string id="SetFitInvalid">FIT value when no alpha1</string>
+        <string id="SetFitInvalidAudit">Audit: -1.0</string>
+        <string id="SetFitInvalidCompat">Compatible: FIT invalid value (recommended)</string>
     </strings>
 </resources>

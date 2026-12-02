@@ -17,3 +17,9 @@ analyzer/frontend/.astro/
 *.db-wal
 *.db-shm
 
+
+# Local secrets / deployment config
+.env
+.env.*
+!.env.example
+analyzer/.env

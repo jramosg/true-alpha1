@@ -5,7 +5,7 @@ Reads research/dfa/vectors/*.json (read-only) and writes, under --out
 (default tests-mc/generated, git-ignored, never part of a debug or release
 build: only test.jungle points at it):
 
-  resources/jsondata/V01..V18.json  one compact JSON per vector
+  resources/jsondata/V01..V28.json  one compact JSON per vector
   resources/jsondata/S01.json       a 10 minute stream (see below)
   resources/jsondata.xml            the <jsonData> resource list
   source/Vectors.mc                 Vectors.load(i), Vectors.stream() and one
@@ -20,17 +20,28 @@ s), so the expected value of an evaluation is the one the float32 port gives
 for the window at its first phase, whatever beats arrive while it runs.
 
 Compact vector schema (hex strings have no 0x, 8 digits):
-  name, ticks[], gaps[]          input: RR in 1/1024 s, gap before beat i
+  name, ticks[], gaps[], gapMs[] input: RR in 1/1024 s, gap before beat i and
+                                 the length of that hole in ms (-1: unknown:
+                                 input.mark_gap_ms, absent = -1 for all)
+  lowHr                          only when the vector carries
+                                 config.LOWHR_ENABLED (vectors 21, 22: 1;
+                                 SPEC 4.4.2): the harness switches the rule
+                                 to that value before replaying (a vector
+                                 without it uses the engine's default)
   eAfter[], eReason[], eN[], eArt[], eTrans[], eAlpha[]   evaluations
       (eAlpha is "" when no alpha1 is expected; reason codes are
       Alpha1Reason: ok 0, warmup 1, few_beats 2, artifacts 3, burst 4,
-      degenerate 5)
+      degenerate 5, gaps 6)
   raw[]                          verdict of each raw beat (0 if still pending)
   cHex                           every corrected beat, float32 hex, joined
   cFlags[]                       the verdict of each corrected beat
 Stream only: perTick[] (beats arriving before the tick's compute()),
   eTick[] (tick of the evaluation's first phase), eDone[] (tick when its
   result must be visible).
+
+All the vectors are replayed (the soft-gap mode of SPEC 4.6.1 is part of
+the product). Any config key of a vector must be in CONFIG_KEYS, else the
+script stops: the harness has to be taught what it means first.
 
   gen_test_data.py [--out DIR] [--no-stream]
 """
@@ -50,10 +61,15 @@ import specconst  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DFA = os.path.join(ROOT, "research", "dfa")
 REASONS = {"ok": 0, "warmup": 1, "few_beats": 2, "artifacts": 3, "burst": 4,
-           "degenerate": 5}
+           "degenerate": 5, "gaps": 6}
 STREAM_SEED = 20261129
 STREAM_SECONDS = 600
 STREAM_GAP_TICK = 360
+N_VECTORS = 28    # research/dfa/vectors/*.json, all replayed
+# config keys of a vector the harness knows how to apply (key in the vector
+# JSON -> key in the compact schema). A new one must be wired in
+# tests-mc/source/Harness.mc (Session.initialize) before it is listed here.
+CONFIG_KEYS = {"LOWHR_ENABLED": "lowHr"}
 
 
 def engine_period():
@@ -89,10 +105,18 @@ def convert_vector(path):
     assert all(t * 1000.0 / 1024.0 == b
                for t, b in zip(inp["rr_ticks"], inp["rr_ms"])), path
     ev = exp["evaluations"]
-    return {
+    cfg = v.get("config", {})
+    unknown = sorted(set(cfg) - set(CONFIG_KEYS))
+    if unknown:
+        sys.exit(f"{path}: config {unknown} is not applied by the harness")
+    gaps = inp["mark_gap_before_beat"]
+    gap_ms = inp.get("mark_gap_ms", [-1] * len(gaps))
+    assert len(gap_ms) == len(gaps), path
+    out = {
         "name": v["name"],
         "ticks": inp["rr_ticks"],
-        "gaps": inp["mark_gap_before_beat"],
+        "gaps": gaps,
+        "gapMs": gap_ms,
         "eAfter": [e["after_beat"] for e in ev],
         "eReason": [REASONS[e["reason"]] for e in ev],
         "eN": [e["n"] for e in ev],
@@ -104,6 +128,10 @@ def convert_vector(path):
         "cHex": "".join(strip0x(h) for h in exp["corrected_hex"]),
         "cFlags": exp["corrected_flags"],
     }
+    for key, short in CONFIG_KEYS.items():
+        if key in cfg:
+            out[short] = 1 if cfg[key] else 0
+    return out
 
 
 def build_stream():
@@ -155,6 +183,7 @@ def build_stream():
         "name": "S01_stream_10min",
         "ticks": ticks,
         "gaps": [gap_idx],
+        "gapMs": [-1],
         "perTick": per_tick,
         "eTick": [e[0] for e in evals],
         "eDone": [e[1] for e in evals],
@@ -179,6 +208,9 @@ def spec_constants_test():
             out.append(f'    t.num("{name}", Alpha1Engine.{name}, {val});')
         else:
             out.append(f'    t.flt("{name}", Alpha1Engine.{name}, "{hx}");')
+    for name, val in specconst.flags().items():
+        out.append(f'    t.num("{name}", Alpha1Engine.{name} ? 1 : 0, '
+                   f'{1 if val else 0});')
     for n, _, hx, sxx, half in specconst.weights():
         out.append(f'    t.flt("W[{n}]", Alpha1Engine.W[{n - 4}], "{hx}");')
     out += ['    return t.report("spec_constants", logger);', "}", ""]
@@ -216,8 +248,9 @@ def main():
     args = ap.parse_args()
 
     files = sorted(glob.glob(os.path.join(DFA, "vectors", "*.json")))
-    if len(files) != 18:
-        sys.exit(f"expected 18 vectors in {DFA}/vectors, found {len(files)}")
+    if len(files) != N_VECTORS:
+        sys.exit(f"expected {N_VECTORS} vectors in {DFA}/vectors, "
+                 f"found {len(files)}")
     jd = os.path.join(args.out, "resources", "jsondata")
     names = []
     for k, path in enumerate(files, 1):

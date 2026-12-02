@@ -6,7 +6,10 @@ import Toybox.Lang;
 // the engine about a gap. It never grows.
 //
 // An rr of 0.0 is a gap marker (signal lost, beats missed). Real beats are
-// always > 0 ms: the producers filter everything else out.
+// always > 0 ms: the producers filter everything else out. Every entry carries
+// the System.getTimer() time it was queued at, which gives the length of a
+// hole (the time between the beats on both sides); a marker whose hole cannot
+// be measured (a reconnection) carries -1 instead.
 class RrQueue {
     private var _rr as Array<Float> =
         new [Limits.RR_QUEUE] as Array<Float>;
@@ -45,15 +48,21 @@ class RrQueue {
         _size += 1;
     }
 
-    // Consecutive gap markers collapse into one.
-    public function pushGap(tMs as Number) as Void {
+    // Consecutive gap markers collapse into one (unknown wins over known).
+    // measured: false when the length of the hole cannot be told from the
+    // times of the beats around it.
+    public function pushGap(tMs as Number, measured as Boolean) as Void {
+        var t = measured ? tMs : -1;
         if (_size > 0) {
             var last = (_head + _size - 1) % Limits.RR_QUEUE;
             if (_rr[last] == 0.0f) {
+                if (!measured) {
+                    _t[last] = -1;
+                }
                 return;
             }
         }
-        push(0.0f, tMs);
+        push(0.0f, t);
     }
 
     public function peekRr() as Float {

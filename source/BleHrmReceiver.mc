@@ -355,7 +355,7 @@ class BleHrmReceiver extends BluetoothLowEnergy.BleDelegate {
 
     private function parseHeartRateMeasurement(bytes as Lang.ByteArray) as Void {
         var idx = 0;
-        var flags = bytes[idx];
+        var flags = bytes[idx] & 0xFF;
         idx += 1;
 
         var hr16 = (flags & 0x01) != 0;
@@ -367,13 +367,13 @@ class BleHrmReceiver extends BluetoothLowEnergy.BleDelegate {
             if (idx + 1 >= bytes.size()) {
                 return;
             }
-            hrBpm = bytes[idx] | (bytes[idx + 1] << 8);
+            hrBpm = (bytes[idx] & 0xFF) | ((bytes[idx + 1] & 0xFF) << 8);
             idx += 2;
         } else {
             if (idx >= bytes.size()) {
                 return;
             }
-            hrBpm = bytes[idx];
+            hrBpm = bytes[idx] & 0xFF;
             idx += 1;
         }
         _listener.onBleHr(hrBpm);
@@ -395,7 +395,7 @@ class BleHrmReceiver extends BluetoothLowEnergy.BleDelegate {
         _emittedNoRrError = false;
 
         while (idx + 1 < bytes.size()) {
-            var rawRr = bytes[idx] | (bytes[idx + 1] << 8);
+            var rawRr = (bytes[idx] & 0xFF) | ((bytes[idx + 1] & 0xFF) << 8);
             idx += 2;
             var rrMs = (rawRr.toFloat() * 1000.0f) / 1024.0f;
             _listener.onBleBeat(hrBpm, rrMs);

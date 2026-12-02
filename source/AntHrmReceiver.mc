@@ -1,11 +1,14 @@
 import Toybox.Ant;
 import Toybox.Lang;
+import Toybox.System;
 
 // ANT+ heart rate (device type 120) receiver. Adapted from TrueHRV's
 // AntHrmReceiver (exercised on a real fenix 7 Pro with a chest strap): same
-// 16-bit rollover, 1/1024 s ticks and Page 4 missed-beat recovery. New here:
-// every broadcast reports HR, page 7 reports the battery level, and nothing
-// refers to a view.
+// 16-bit rollover, 1/1024 s ticks and Page 4 missed-beat recovery. Short RF
+// drops (2..KMAX beats within Limits.GAP_MS) are forwarded as fused intervals
+// so Alpha1Engine reconstructs them as BeatFlag.MISSED without resetting the
+// 120 s window. New here: every broadcast reports HR, page 7 reports the
+// battery level, and nothing refers to a view.
 class AntHrmReceiver {
     private const DEVICE_TYPE_HRM = 120;
     private const ANT_FREQUENCY = 57;
@@ -19,6 +22,7 @@ class AntHrmReceiver {
     private var _deviceId as Number = 0;
     private var _lastBeatTime as Number? = null;
     private var _lastBeatCount as Number? = null;
+    private var _lastBeatRxMs as Number = 0;
 
     public function initialize(listener as SensorManager) {
         _listener = listener;
@@ -49,6 +53,7 @@ class AntHrmReceiver {
 
             _lastBeatTime = null;
             _lastBeatCount = null;
+            _lastBeatRxMs = 0;
             _connected = false;
             _deviceId = preferredDeviceId;
             _running = ch.open();
@@ -103,6 +108,7 @@ class AntHrmReceiver {
                     _connected = false;
                     _lastBeatTime = null;
                     _lastBeatCount = null;
+                    _lastBeatRxMs = 0;
                     _listener.onAntBeatGap();
                     _listener.onAntSearchState();
                 } else if (eventCode == Ant.MSG_CODE_EVENT_CHANNEL_CLOSED) {
@@ -122,6 +128,13 @@ class AntHrmReceiver {
     }
 
     private function handleBroadcast(payload as Array<Number>) as Void {
+        processBroadcast(payload, System.getTimer());
+    }
+
+    // Decodes an 8-byte ANT+ HRM broadcast at wall-clock timestamp nowMs (ms).
+    // Public so unit tests can feed synthetic ANT+ packets deterministically.
+    public function processBroadcast(payload as Array<Number>,
+                                     nowMs as Number) as Void {
         if (payload.size() < 8) {
             return;
         }
@@ -158,6 +171,7 @@ class AntHrmReceiver {
         if (_lastBeatCount == null || _lastBeatTime == null) {
             _lastBeatCount = beatCount;
             _lastBeatTime = beatTime;
+            _lastBeatRxMs = nowMs;
             return;
         }
 
@@ -169,26 +183,60 @@ class AntHrmReceiver {
             return;
         }
 
+        var diffTicks = (beatTime - prevTime) & 0xFFFF;
+        var totalMs = (diffTicks.toFloat() * 1000.0f) / 1024.0f;
+        var rxElapsed = nowMs - _lastBeatRxMs;
+        var fresh = (rxElapsed >= 0 && rxElapsed < Limits.GAP_MS);
+
         if (beatDelta == 1) {
-            var diffTicks = (beatTime - prevTime) & 0xFFFF;
-            var rrMs = (diffTicks.toFloat() * 1000.0f) / 1024.0f;
-            _listener.onAntBeat(hrBpm, rrMs);
-        } else if (beatDelta == 2 && page == 4) {
-            // Page 4 carries previous heartbeat event time in bytes 2-3
-            var midBeatTime = (payload[2] & 0xFF) | ((payload[3] & 0xFF) << 8);
-            var ticks1 = (midBeatTime - prevTime) & 0xFFFF;
-            var ticks2 = (beatTime - midBeatTime) & 0xFFFF;
-            var rr1 = (ticks1.toFloat() * 1000.0f) / 1024.0f;
-            var rr2 = (ticks2.toFloat() * 1000.0f) / 1024.0f;
-            _listener.onAntBeat(hrBpm, rr1);
-            _listener.onAntBeat(hrBpm, rr2);
+            if (fresh && totalMs > 0.0f
+                    && totalMs < Limits.GAP_MS.toFloat()) {
+                _listener.onAntBeat(hrBpm, totalMs);
+            } else {
+                _listener.onAntBeatGap();
+            }
+        } else if ((beatDelta == 2 && page == 4)
+                || (beatDelta >= 3 && beatDelta <= Alpha1Engine.KMAX + 1
+                    && page == 4)) {
+            emitPage4(payload, hrBpm, prevTime, beatTime, diffTicks, totalMs,
+                      beatDelta, fresh);
+        } else if (beatDelta >= 2 && beatDelta <= Alpha1Engine.KMAX && fresh
+                && totalMs > 0.0f && totalMs < Limits.GAP_MS.toFloat()) {
+            // Short RF drop (< GAP_MS, <= KMAX beats): forward fused sum so
+            // Alpha1Engine reconstructs BeatFlag.MISSED without resetting.
+            _listener.onAntBeat(hrBpm, totalMs);
         } else {
-            // Missed beats that cannot be reconstructed cleanly: the time axis
-            // has a hole, so the consumer must not bridge it.
+            // Long drop (> KMAX beats or >= GAP_MS): cannot bridge safely.
             _listener.onAntBeatGap();
         }
 
         _lastBeatCount = beatCount;
         _lastBeatTime = beatTime;
+        _lastBeatRxMs = nowMs;
+    }
+
+    // Page 4 carries previous heartbeat event time in bytes 2-3. For
+    // beatDelta == 2 this recovers both RR intervals cleanly; for 3..KMAX+1
+    // it splits off the clean final beat and forwards the fused remainder.
+    private function emitPage4(payload as Array<Number>, hrBpm as Number,
+                               prevTime as Number, beatTime as Number,
+                               diffTicks as Number, totalMs as Float,
+                               beatDelta as Number, fresh as Boolean) as Void {
+        var midBeatTime = (payload[2] & 0xFF) | ((payload[3] & 0xFF) << 8);
+        var ticks1 = (midBeatTime - prevTime) & 0xFFFF;
+        var ticks2 = (beatTime - midBeatTime) & 0xFFFF;
+        if (fresh && ticks1 > 0 && ticks2 > 0
+                && (ticks1 + ticks2) == diffTicks
+                && totalMs < Limits.GAP_MS.toFloat()) {
+            var rr1 = (ticks1.toFloat() * 1000.0f) / 1024.0f;
+            var rr2 = (ticks2.toFloat() * 1000.0f) / 1024.0f;
+            _listener.onAntBeat(hrBpm, rr1);
+            _listener.onAntBeat(hrBpm, rr2);
+        } else if (fresh && beatDelta <= Alpha1Engine.KMAX && totalMs > 0.0f
+                && totalMs < Limits.GAP_MS.toFloat()) {
+            _listener.onAntBeat(hrBpm, totalMs);
+        } else {
+            _listener.onAntBeatGap();
+        }
     }
 }

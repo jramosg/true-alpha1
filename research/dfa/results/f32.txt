@@ -9,9 +9,9 @@
 N range in these windows: 199..419
 
 ## 2. Full streaming pipeline: float32 port vs float64 reference (120 held-out series of 300 s, artifacts 0-8 %, 20 % with a gap, evaluation every 24 beats)
-evaluations: 3664; with a number in both: 986; gate/N/transitional disagreements: 3
+evaluations: 3664; with a number in both: 975; gate/N/transitional disagreements: 3
 max |alpha_f64 - alpha_f32| over shown values: 4.50e-03
-series with identical per-beat flags: 117/120; with corrected values equal after rounding f64->f32: 118/120
+series with identical per-beat flags: 116/120; with corrected values equal after rounding f64->f32: 117/120
 
 ## 3. Operation counts per alpha1 evaluation (float32 port counters; adds include subtractions)
 | N | add/sub | mul | div | ln | total |

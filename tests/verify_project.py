@@ -14,6 +14,7 @@ key in $CONNECTIQ_KEY).
   python3 tests/verify_project.py [--build]
 """
 
+import json
 import os
 import re
 import struct
@@ -27,6 +28,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import specconst  # noqa: E402  (the SPEC constant tables, as data)
 IQ = "{http://www.garmin.com/xml/connectiq}"
 ERRORS = []
+N_VECTORS = 28  # research/dfa/vectors/*.json (SPEC section 10), all replayed on the watch
 
 
 def fail(msg):
@@ -242,24 +244,116 @@ def check_icons_and_images():
 # --------------------------------------------------------------------------
 
 
+# Bytes of a FIT base type, for the size of the developer data of a message.
+FIT_TYPE_BYTES = {
+    "FLOAT": 4, "DOUBLE": 8, "UINT8": 1, "SINT8": 1, "UINT8Z": 1, "UINT16": 2, "SINT16": 2,
+    "UINT16Z": 2, "UINT32": 4, "SINT32": 4, "UINT32Z": 4, "BOOLEAN": 1, "ENUM": 1,
+}
+# Simulator crashes at 39; 31 passes; 27 ran on a fenix 7 Pro; the watch limit
+# is unknown, keep the margin. (docs/FIT_FIELDS.md, "Tamaño de los datos de
+# desarrollador por mensaje".)
+RECORD_DEV_MAX_BYTES = 31
+
+
+def fit_record_bytes(fitfields_src, limits_src):
+    """Bytes of developer data FitFields.mc declares for the RECORD message:
+    the sum over the createField() calls whose :mesgType is MESG_TYPE_RECORD
+    (given inline, or through a local `var x = { :mesgType => ... }`) of the
+    size of the type times :count when there is one (Limits.X is resolved)."""
+    code = strip_mc(fitfields_src)
+    consts = {k: int(v) for k, v in re.findall(r"const\s+(\w+)\s*=\s*(\d+)\s*;", strip_mc(limits_src))}
+    mesg_var = {
+        name: kind
+        for name, kind in re.findall(r"var\s+(\w+)\s*=\s*\{\s*:mesgType\s*=>\s*FitContributor\.MESG_TYPE_(\w+)", code)
+    }
+    total = 0
+    for m in re.finditer(r"\bcreateField\s*\(", code):
+        depth, j = 1, m.end()
+        while j < len(code) and depth:
+            depth += {"(": 1, ")": -1}.get(code[j], 0)
+            j += 1
+        call = code[m.end() : j - 1]
+        t = re.search(r"FitContributor\.DATA_TYPE_(\w+)", call)
+        if t is None or t.group(1) not in FIT_TYPE_BYTES:
+            fail(f"FitFields.mc: createField call with an unknown data type: {call.strip()[:60]!r}")
+            continue
+        kind = re.search(r"FitContributor\.MESG_TYPE_(\w+)", call)
+        if kind is not None:
+            mesg = kind.group(1)
+        else:
+            tail = re.search(r",\s*(\w+)\s*$", call.strip())
+            mesg = mesg_var.get(tail.group(1)) if tail else None
+        if mesg is None:
+            fail(f"FitFields.mc: cannot tell the message of a createField call: {call.strip()[:60]!r}")
+            continue
+        if mesg != "RECORD":
+            continue
+        cnt = re.search(r":count\s*=>\s*([\w.]+)", call)
+        n = 1
+        if cnt:
+            ref = cnt.group(1)
+            n = int(ref) if ref.isdigit() else consts.get(ref.split(".")[-1])
+            if n is None:
+                fail(f"FitFields.mc: cannot resolve :count => {ref}")
+                n = 0
+        total += FIT_TYPE_BYTES[t.group(1)] * n
+    return total
+
+
+def check_fit_size():
+    src, lim = read("source/FitFields.mc"), read("source/Limits.mc")
+    n = fit_record_bytes(src, lim)
+    if n > RECORD_DEV_MAX_BYTES:
+        fail(f"RECORD developer data is {n} bytes (max {RECORD_DEV_MAX_BYTES}: the simulator crashes at 39, 31 passes, "
+             "27 ran on a fenix 7 Pro, the watch limit is unknown)")
+    # Self-test of the guard: fake createField calls appended to the real source.
+    fake12 = ('\nx = f.createField("rr_ms", 2, FitContributor.DATA_TYPE_UINT16,\n'
+              "  { :mesgType => FitContributor.MESG_TYPE_RECORD, :count => Limits.RR_SLOTS, :units => \"ms\" });\n")
+    fake_rec = '\ny = f.createField("z", 13, FitContributor.DATA_TYPE_UINT32, rec);\n'
+    fake_ses = '\nw = f.createField("w", 14, FitContributor.DATA_TYPE_UINT32, ses);\n'
+    if fit_record_bytes(src + fake12, lim) != n + 12 or fit_record_bytes(src + fake12, lim) <= RECORD_DEV_MAX_BYTES:
+        fail("RECORD size guard self-test: a fake rr_ms UINT16[6] was not counted (+12 bytes) or not rejected")
+    if fit_record_bytes(src + fake_rec, lim) != n + 4 or fit_record_bytes(src + fake_ses, lim) != n:
+        fail("RECORD size guard self-test: a fake field through the rec / ses variable is counted wrongly")
+    if n == 0:
+        fail("RECORD size guard found no RECORD createField call")
+    else:
+        ok(f"RECORD developer data {n} bytes (max {RECORD_DEV_MAX_BYTES}; 27 ran on a watch, simulator crashes at 39); guard self-tested")
+
+
 def check_fit(en):
     xml_ids = sorted(int(e.attrib["id"]) for e in ET.parse(os.path.join(ROOT, "resources/fitcontributions/fitcontributions.xml")).getroot().iter("fitField"))
     src = read("source/FitFields.mc")
     mc = re.findall(r'createField\(\s*"(\w+)",\s*(\d+),\s*FitContributor\.DATA_TYPE_(\w+)', src)
     ids = sorted(int(i) for _, i, _ in mc)
-    if xml_ids != ids or ids != list(range(len(ids))):
-        fail(f"FIT ids differ: fitcontributions.xml {xml_ids}, FitFields.mc {ids}")
+    # Id 2 (rr_ms) is reserved: it was written by the builds before rr_ticks and is never reused.
+    if xml_ids != ids or ids != [i for i in range(12) if i != 2]:
+        fail(f"FIT ids differ: fitcontributions.xml {xml_ids}, FitFields.mc {ids} (expected 0..11 without the reserved 2)")
     else:
-        ok(f"FIT field ids 0..{len(ids) - 1} match between fitcontributions.xml and FitFields.mc")
+        ok(f"FIT field ids 0..{len(ids)} (2 reserved) match between fitcontributions.xml and FitFields.mc")
+    check_fit_size()
     names = [n for n, _, _ in mc]
     if len(set(names)) != len(names):
         fail("duplicate FIT field names")
-    expect = {"alpha1", "artifact_pct", "rr_ms", "rr_flag", "transitional", "alpha1_avg", "time_below_vt1_s",
-              "time_below_vt2_s", "valid_pct", "lap_alpha1_avg", "lap_alpha1_end"}
+    expect = {"alpha1", "artifact_pct", "rr_flag", "rr_ticks", "transitional", "alpha1_avg",
+              "time_below_vt1_s", "time_below_vt2_s", "valid_pct", "lap_alpha1_avg", "lap_alpha1_end"}
     if len(set(ids)) != len(ids) or len(set(xml_ids)) != len(xml_ids):
         fail("FIT field ids are not unique")
     if {n: t for n, _, t in mc}.get("transitional") != "UINT8":
         fail("FIT field transitional must be UINT8")
+    types = {n: t for n, _, t in mc}
+    if types.get("rr_ticks") != "UINT16":
+        fail("FIT field rr_ticks must be UINT16")
+    if "rr_ms" in types or 2 in ids:
+        fail("FIT id 2 (rr_ms) is reserved and must not be created again: rr_ticks replaced it")
+    if {n: int(i) for n, i, _ in mc}.get("rr_ticks") != 11:
+        fail("FIT field rr_ticks must keep id 11 (ids never change)")
+    rr_block = re.search(r'createField\("rr_ticks".*?\}\);', src, re.S)
+    if not rr_block or ":count => Limits.RR_SLOTS" not in rr_block.group(0) or '"1/1024 s"' not in rr_block.group(0):
+        fail('FitFields.mc: rr_ticks needs :count => Limits.RR_SLOTS and :units => "1/1024 s"')
+    wr_rr = function_body(src, "writeRecord") or ""
+    if "tk.setData(_ticksBuf)" not in wr_rr or "fl.setData(_flagBuf)" not in wr_rr or "_rrBuf" in wr_rr:
+        fail("FitFields.writeRecord must write rr_ticks and rr_flag together, and no rr_ms")
     if set(names) != expect:
         fail(f"FIT field names {sorted(names)} differ from the documented set")
     for needle in (":count => Limits.RR_SLOTS", "MESG_TYPE_RECORD", "MESG_TYPE_SESSION", "MESG_TYPE_LAP"):
@@ -362,7 +456,7 @@ def check_sources():
     eng = files["Alpha1Engine.mc"]
     if re.search(r"\bSTUB\b", eng) or "NOT A DFA" in eng:
         fail("Alpha1Engine.mc still says it is a stub")
-    for m in ("addBeat", "addGap", "tick", "isValid", "getReason", "getAlpha1", "getArtifactPct", "getBeatFlag",
+    for m in ("addBeat", "markGap", "tick", "isValid", "getReason", "getAlpha1", "getArtifactPct", "getBeatFlag",
               "getTotalBeats", "isTransitional", "reset", "startEvaluation", "stepEvaluation"):
         if not re.search(r"public function " + m + r"\(", eng):
             fail(f"Alpha1Engine lacks {m}()")
@@ -481,10 +575,48 @@ def check_engine():
         if got.startswith("Limits."):
             got = limits.get(got[len("Limits."):], "?")
         if kind == "int":
-            if got != str(value):
+            try:
+                same = int(got, 0) == value
+            except ValueError:
+                same = False
+            if not same:
                 fail(f"Alpha1Engine.{name} = {got}, SPEC says {value}")
         elif not got.endswith("f") or f32_hex(float(got[:-1])) != hx:
             fail(f"Alpha1Engine.{name} = {got}, SPEC says {value} (0x{hx})")
+    # The SPEC switches (PAIR_ENABLED adopted, LOWHR_ENABLED off by default)
+    # and the one way to change them: the test-only setter is (:debug), is
+    # defined once and nothing else in source/ calls it.
+    for name, want in specconst.flags().items():
+        if consts.get(name) != ("true" if want else "false"):
+            fail(f"Alpha1Engine.{name} = {consts.get(name)}, SPEC says {str(want).lower()}")
+    # The product ships the pair rule ON, the low-HR opening OFF and the short
+    # gap ON, as the SPEC says.
+    if specconst.flags() != {"PAIR_ENABLED": True, "LOWHR_ENABLED": False, "SOFT_GAP_ENABLED": True}:
+        fail(f"SPEC switches are {specconst.flags()}: the product must ship the pair rule on, the low-HR opening off "
+             "and the soft gap on")
+    if not re.search(r"private var _lowHr as Boolean = LOWHR_ENABLED;", src):
+        fail("Alpha1Engine._lowHr must start as LOWHR_ENABLED")
+    if not re.search(r"\(:debug\)\s*public function setLowHrForTest\(", src):
+        fail("Alpha1Engine.setLowHrForTest must be a (:debug) public function (test only)")
+    for name, other in mc_files().items():
+        if name != "Alpha1Engine.mc" and re.search(r"setLowHrForTest|_lowHr", strip_mc(other)):
+            fail(f"{name} touches the test-only low-HR switch")
+    if len(re.findall(r"\b_lowHr\s*=(?!=)", src)) != 1:
+        fail("Alpha1Engine._lowHr must be written only by its initialiser and by setLowHrForTest")
+    # The junction mark (JUNC) lives in bit 7 of the flag byte: every read of
+    # the verdict masks it (P0 and the test accessor), only appendOut writes it.
+    if "& 0x7F" not in (function_body(src, "correctedFlagBack") or ""):
+        fail("Alpha1Engine.correctedFlagBack must mask the JUNC bit (& 0x7F)")
+    if "(fl & 0x7F) != BeatFlag.OK" not in (function_body(src, "startEvaluation") or ""):
+        fail("Alpha1Engine.startEvaluation must mask the JUNC bit when it counts the corrected beats")
+    if len(re.findall(r"\b_flags\[[^\]]*\]\s*=(?!=)", src)) != 1 or "flag | JUNC" not in (function_body(src, "appendOut") or ""):
+        fail("only Alpha1Engine.appendOut may write the flag byte, and it sets JUNC from _juncPending")
+    # The soft gap: no hard-reset side effects in the short branch.
+    mg = function_body(src, "markGap") or ""
+    soft = mg[: mg.index("clearStream()")] if "clearStream()" in mg else mg
+    for bad in ("showNothing", "_afterGap", "_phase = 0"):
+        if bad in soft:
+            fail(f"Alpha1Engine.markGap: the short-gap branch must not touch {bad} (SPEC 4.6.1)")
     wm = re.search(r"static const W = \[(.*?)\]", src, re.S)
     ws = [w.strip() for w in wm.group(1).split(",")] if wm else []
     table = specconst.weights()
@@ -501,7 +633,7 @@ def check_engine():
         if needle not in src:
             fail(f"Alpha1Engine lacks {needle!r} (SXX, HALF and SCALES of the SPEC)")
     pairs = {"ENGINE_CAP": spec["CAP"][1], "ENGINE_K": spec["K"][1], "ENGINE_PEND": spec["LOOK"][1] + 1,
-             "GAP_MS": 3000}
+             "ENGINE_JMAX": spec["JMAX"][1], "GAP_MS": 3000}
     for k, v in pairs.items():
         if limits.get(k) != str(v):
             fail(f"Limits.{k} = {limits.get(k)}, expected {v} (SPEC)")
@@ -519,7 +651,7 @@ def check_engine():
     gen = read("scripts/gen_test_data.py")
     gen_reasons = dict(re.findall(r'"(\w+)": (\d)', re.search(r"REASONS = \{(.*?)\}", gen, re.S).group(1)))
     names = {"OK": "ok", "WARMUP": "warmup", "FEW_BEATS": "few_beats", "ARTIFACTS": "artifacts", "BURST": "burst",
-             "DEGENERATE": "degenerate"}
+             "DEGENERATE": "degenerate", "GAPS": "gaps"}
     for k, name in names.items():
         if str(reasons.get(k)) != gen_reasons.get(name):
             fail(f"Alpha1Reason.{k} = {reasons.get(k)} but the test converter encodes {name} as {gen_reasons.get(name)}")
@@ -598,8 +730,9 @@ def check_engine():
 
 def check_test_data():
     vecs = [f for f in os.listdir(os.path.join(ROOT, "research/dfa/vectors")) if f.endswith(".json")]
-    if len(vecs) != 18:
-        fail(f"research/dfa/vectors has {len(vecs)} vectors, expected 18")
+    vecs_sorted = sorted(vecs)
+    if len(vecs) != N_VECTORS:
+        fail(f"research/dfa/vectors has {len(vecs)} vectors, expected {N_VECTORS}")
     if "tests-mc/generated/" not in read(".gitignore"):
         fail(".gitignore must ignore tests-mc/generated/")
     tracked = subprocess.run(["git", "-C", ROOT, "ls-files", "tests-mc"], capture_output=True, text=True).stdout.split()
@@ -624,6 +757,7 @@ def check_test_data():
             if r.returncode != 0:
                 fail("gen_test_data.py failed: " + (r.stdout + r.stderr)[-400:])
                 return
+            out_note = [r.stdout]
             blob = {}
             for dp, _, fs in os.walk(d):
                 for f in fs:
@@ -633,14 +767,42 @@ def check_test_data():
     if blobs[0] != blobs[1]:
         fail("gen_test_data.py is not reproducible (two runs differ)")
     jd = [n for n in blobs[0] if n.startswith("resources/jsondata/V")]
-    if len(jd) != 18:
-        fail(f"the converter wrote {len(jd)} vector resources, expected 18")
+    if len(jd) != N_VECTORS:
+        fail(f"the converter wrote {len(jd)} vector resources, expected {N_VECTORS}")
     mc = blobs[0]["source/Vectors.mc"].decode()
-    if len(re.findall(r"function t_vec_", mc)) != 18 or "t_spec_constants" not in mc:
-        fail("generated Vectors.mc lacks the 18 vector tests or the SPEC constants test")
+    if len(re.findall(r"function t_vec_", mc)) != N_VECTORS or "t_spec_constants" not in mc:
+        fail(f"generated Vectors.mc lacks the {N_VECTORS} vector tests or the SPEC constants test")
+    # Every vector is replayed. Its `config` reaches the harness (vectors 21,
+    # 22: low-HR opening on; nothing else is configured: the soft gap is the
+    # default) and every hole carries its length (input.mark_gap_ms; absent: -1
+    # for all, the vectors 01-23).
+    cfgs = {}
+    for f in vecs:
+        v = json.load(open(os.path.join(ROOT, "research/dfa/vectors", f)))
+        c = v.get("config") or {}
+        if c:
+            cfgs[f] = c
+        want = v["input"].get("mark_gap_ms", [-1] * len(v["input"]["mark_gap_before_beat"]))
+        k = vecs_sorted.index(f) + 1
+        got = json.loads(blobs[0][f"resources/jsondata/V{k:02d}.json"].decode()).get("gapMs")
+        if got != want:
+            fail(f"V{k:02d}.json gapMs {got} differs from the vector's mark_gap_ms {want}")
+    if sorted(cfgs) != ["21_lowhr_strong_rsa.json", "22_lowhr_rsa_artifacts.json"] or any(
+        c != {"LOWHR_ENABLED": True} for c in cfgs.values()
+    ):
+        fail(f"vector configs {cfgs}: the harness only knows config.LOWHR_ENABLED on vectors 21 and 22")
+    if "gapMs" not in read("tests-mc/source/Harness.mc") or "markGap(" not in read("tests-mc/source/Harness.mc"):
+        fail("Harness.mc does not pass the length of a hole (gapMs) to markGap()")
+    for k in (21, 22):
+        if not re.search(r'"lowHr":1', blobs[0][f"resources/jsondata/V{k}.json"].decode()):
+            fail(f"V{k}.json lacks the lowHr switch of its config")
+    if any(b'"lowHr"' in blobs[0][n] for n in jd if n[-7:-5] not in ("21", "22")):
+        fail("a vector without config carries a lowHr switch")
+    if 'v.hasKey("lowHr")' not in read("tests-mc/source/Harness.mc"):
+        fail("Harness.mc does not apply the lowHr switch of a vector")
     if not extra and "t_stream_10min" not in mc:
         fail("generated Vectors.mc lacks the stream test")
-    ok("test data: 18 vectors converted reproducibly" + ("" if extra else " (+ the 10 min stream)")
+    ok(f"test data: {N_VECTORS} vectors (all of them) converted reproducibly" + ("" if extra else " (+ the 10 min stream)")
        + "; generated data ignored by git; only test.jungle sees tests-mc")
 
 
@@ -720,7 +882,7 @@ def check_build():
         return
     prg = open(os.path.join(ROOT, "bin/TrueAlpha1-fenix7pro-release.prg"), "rb").read()
     for sym in (b"ReplaySource", b"debugReplay", b"A1DBG", b"debugScenario", b"Harness", b"A1VEC", b"Vectors",
-                b"t_vec_", b"LN_X"):
+                b"t_vec_", b"LN_X", b"setLowHrForTest"):
         if sym in prg:
             fail(f"release .prg contains {sym.decode()}")
     ok(f"release .prg builds ({len(prg)} bytes) without the replay or test code")

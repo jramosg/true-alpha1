@@ -21,7 +21,7 @@ justifican cada constante están en `REPORT.md`; este documento solo dice **qué
 | Llamada | Cuándo | Efecto |
 |---|---|---|
 | `addBeat(rrMs as Float)` | por cada RR recibido de la banda, en orden | sección 4 |
-| `markGap()` | (a) el receptor ANT+ notifica hueco (`onAntBeatGap`), (b) no llega ningún latido durante más de `GAP_S = 3 s` de reloj, (c) cambio o reconexión de sensor, (d) inicio de actividad | sección 4.6 |
+| `markGap(gapMs)` | `gapMs` = duración medida del hueco en ms, o `-1` si se desconoce. (a) el receptor ANT+ notifica hueco (`onAntBeatGap`): su duración medida; (b) no llega ningún latido durante más de `GAP_S = 3 s` de reloj: `gapMs` al volver el latido si `gapMs <= G_SOFT_MS`, o `-1` en cuanto pasen `G_SOFT_MS` sin latidos; (c) cambio o reconexión de sensor y (d) inicio de actividad: `-1`. `markGap()` sin argumento es `markGap(-1)` | secciones 4.6 y 4.6.1 |
 | `startEvaluation()` | cada `EVAL_PERIOD_S = 5 s` (contador de llamadas a `compute()`) | toma la instantánea (sección 6, fase P0) |
 | `stepEvaluation()` | una vez por `compute()` mientras haya evaluación en curso | ejecuta la siguiente fase P1..P4 (sección 8) |
 
@@ -29,7 +29,7 @@ Entrada desde los receptores de TrueHRV: `rrMs = (ticks.toFloat() * 1000.0f) / 1
 `ticks < 16777`). Los vectores dan `rr_ticks` y `rr_ms`; ambos deben coincidir.
 
 Salida de cada evaluación: `(show, alpha1, reason, n, artPct, transitional)`. `reason` en `{ok, warmup, few_beats,
-artifacts, burst, degenerate}`. Si `show == false` la pantalla muestra `--`. El valor mostrado es el de la última
+artifacts, burst, degenerate, gaps}` (`gaps`: la ventana contiene uniones de huecos cortos que no se pueden evaluar, 4.6.1). Si `show == false` la pantalla muestra `--`. El valor mostrado es el de la última
 evaluación completada. `transitional` (sección 5.1) **no oculta** el valor: lo califica (marcador en pantalla) y se
 escribe como booleano por registro en el FIT; solo tiene significado cuando `show == true`.
 
@@ -38,8 +38,11 @@ carrera: 110–185 lpm en desarrollo, 100–195 lpm en *held-out* y 100–190 lp
 (`REPORT.md`, sección 5). Por debajo de ~100 lpm (calentamiento, caminar, pausas) no está validado: en los registros
 reales en reposo (FC media 46–50 lpm, RSA con DE ≈ 8 % del RR) el detector marcó en falso hasta 18 de 86 latidos limpios.
 Esas ventanas superan el 3 % de artefactos y el campo muestra `--`, lo cual es aceptable pero significa que **el campo
-puede quedarse en `--` por debajo de ese rango**. Límite conocido (candidato v0.2): los latidos ectópicos con
-prematuridad del 10–15 % quedan dentro de la tolerancia mínima `TAU_MIN = 0.15` y no se detectan.
+puede quedarse en `--` por debajo de ese rango**. Los latidos ectópicos con prematuridad del 10–15 %, que quedan dentro de
+`TAU_MIN = 0.15`, se detectan desde esta versión con la regla del par compensado (sección 4.4.1; sensibilidad 83 % en
+*held-out*, `results/ectopic.txt`); por debajo de ~8 % de prematuridad siguen sin detectarse. Con FC < ~100 lpm y RSA fuerte
+(amplitud > ~8 % del RR) el detector sigue sobrecorrigiendo: la apertura del suelo a FC baja (sección 4.4.2) está
+implementada pero **desactivada** (`REPORT.md`, secciones 5.8 y 5.10: pasa la prueba de bloqueo armónico con la lógica actual de 4.5, pero falta repetir su *held-out*).
 
 ## 2. Constantes
 
@@ -49,6 +52,17 @@ prematuridad del 10–15 % quedan dentro de la tolerancia mínima `TAU_MIN = 0.1
 | `TAU_MIN` | `0.15f` (`0x3e19999a`) | suelo de tolerancia relativa para latido normal |
 | `TAU_MATCH_MIN` | `0.04f` (`0x3d23d70a`) | suelo de tolerancia para reconstrucción por sumas |
 | `TAU_MAX` | `0.30f` (`0x3e99999a`) | techo de ambas tolerancias |
+| `PAIR_ENABLED` | `true` | activa la regla del par compensado corto-largo (4.4.1) |
+| `TAU_DIP` | `0.08f` (`0x3da3d70a`) | suelo de la tolerancia de «caída» de esa regla (mismo valor que `TAU_PREV`) |
+| `LOWHR_ENABLED` | **`false`** | apertura del suelo `TAU_MIN` a FC baja (4.4.2): implementada y validada fuera de muestra, **desactivada por defecto** |
+| `SOFT_GAP_ENABLED` | **`true`** | hueco corto (4.6.1): un hueco de hasta `G_SOFT_MS` conserva la ventana; la ventana que contiene la unión se publica con `transitional = true`. Con `false`, todo hueco es el reinicio duro de 4.6 |
+| `G_SOFT_MS` | `6000` | ms: un hueco de esta duración o menos se conserva como unión |
+| `JMAX` | `3` | uniones máximas en una ventana; con más, `reason = gaps` |
+| `VALID_NUM`, `VALID_DEN` | `5`, `6` | por escala deben quedar al menos `VALID_NUM/VALID_DEN` de las cajas de la rejilla, si no `reason = gaps` |
+| `JUNC` | `0x80` | bit 7 del byte de bandera por latido corregido: «este latido sigue a un hueco»; `0x7F` extrae el código de la marca |
+| `M_LOW` | `600.0f` | ms: el suelo empieza a abrirse cuando la mediana `m` supera este valor (FC < 100 lpm) |
+| `M_SPAN` | `300.0f` | ms: el suelo está del todo abierto cuando `m >= M_LOW + M_SPAN` (FC <= 67 lpm) |
+| `TAU_OPEN` | `0.10f` (`0x3dcccccd`) | incremento máximo del suelo (`TAU_MIN + TAU_OPEN = 0.25`) |
 | `MAD_K` | `3.0f` | tolerancia = `MAD_K * MAD / mediana` |
 | `TAU_SEED` | `0.25f` | tolerancia mientras la referencia tiene `< K` valores |
 | `TAU_PREV` | `0.08f` (`0x3da3d70a`) | vía de tendencia: distancia máxima al último latido normal |
@@ -110,6 +124,11 @@ mediana o conservado sin referencia), `DROPPED = 5` (latido bruto pendiente desc
 | fase de evaluación, `n`, `nf`, `run`, acumulador `accAlpha` | `Number`, `Float` | |
 | marcador (solo durante P0): `bt`, `tt`, `hi`, `lo` (`Float`); `bc`, `tc` (`Number`); `transitional` (`Boolean`) | | 7 |
 
+Las reglas 4.4.1 y 4.4.2 **no añaden estado persistente** (solo locales de `classify()`: `td`, `r1`, `v`, `u`, `floor`).
+El hueco corto de 4.6.1 añade `juncPending` (`Boolean`), `junc[JMAX]` (`Number[3]`, solo durante una evaluación), `jn`
+(`Number`) y `jover` (`Boolean`), y usa el bit 7 de `ringFlag` (el `ByteArray` existente, sin array nuevo): 3 enteros, 2
+booleanos y un bit por latido; sin asignación.
+
 ## 4. Proceso por latido
 
 ### 4.1 `median(buf, cnt)` (usada con `ref` y con desviaciones)
@@ -128,6 +147,10 @@ if (t < floor) { t = floor; }
 if (t > TAU_MAX) { t = TAU_MAX; }
 return t
 ```
+
+`tol` se llama tres veces por latido (`TAU_MIN`/suelo abierto, `TAU_MATCH_MIN`, `TAU_DIP`) con el mismo `ref` y la misma
+`m`; la MAD (`mad`) es idéntica en las tres, así que una implementación puede calcularla una sola vez por `classify()`
+sin cambiar ningún bit del resultado.
 
 ### 4.3 `addBeat(r)`
 
@@ -152,9 +175,21 @@ if (refN < SEED_N) {                                   // siembra
     return
 }
 m  = median(ref, refN)
-t  = tol(m, TAU_MIN);         tm = tol(m, TAU_MATCH_MIN)
+floor = TAU_MIN
+if (LOWHR_ENABLED and m > M_LOW) {                      // apertura a FC baja (4.4.2)
+    u = (m - M_LOW) / M_SPAN;  if (u > 1.0f) { u = 1.0f; }
+    floor = TAU_MIN + (TAU_OPEN * u)
+}
+t  = tol(m, floor);           tm = tol(m, TAU_MATCH_MIN)
 lo = (1.0f - t) * m;          hi = (1.0f + t) * m
 mlo = (1.0f - tm) * m;        mhi = (1.0f + tm) * m
+if (PAIR_ENABLED and pendN >= 2) {                      // par compensado (4.4.1)
+    td = tol(m, TAU_DIP);     r1 = pend[1]
+    if (r0 < (1.0f - td) * m and r1 > (1.0f + td) * m) {
+        v = (r0 + r1) / 2.0f
+        if (v >= mlo and v <= mhi) { accept(2, v, 2, ECTOPIC); return }
+    }
+}
 ok = (r0 >= lo and r0 <= hi)
 if (!ok and prev != null) {
     ok = (abs(r0 - prev) <= TAU_PREV * prev) and (abs(r0 - m) <= TAU_WIDE * m)
@@ -176,13 +211,57 @@ outlier(m)
 `abs(a - b)` calcula primero la resta en `Float`. Las comparaciones `TAU_PREV * prev` y `TAU_SEED * gm` calculan el
 producto en `Float` y comparan.
 
+### 4.4.1 Par compensado corto-largo (ectópicos leves)
+
+Resuelve el punto ciego de los ectópicos con prematuridad del 10-15 %, que caen dentro de `TAU_MIN` y pasaban como
+latidos normales. Se evalúa **antes** del test normal, con la misma `m`, `mlo` y `mhi` de `classify()` y sin tocar
+`TAU_MIN`:
+
+- `td = tol(m, TAU_DIP)`: misma tolerancia basada en MAD que el test normal (la MAD crece con la variabilidad, así que la
+  regla se desactiva sola en series ruidosas) con suelo `TAU_DIP = 0.08`. Mientras `refN < K`, `tol` devuelve `TAU_SEED`
+  (0.25): no hay regla efectiva durante la siembra.
+- Se dispara si `r0 < (1.0f - td) * m` **y** `r1 > (1.0f + td) * m` (comparaciones estrictas; `r1 = pend[1]`; requiere
+  `pendN >= 2`, siempre cierto con `addBeat` porque `classify()` solo corre con `pendN >= LOOK + 1`) **y**
+  `v = (r0 + r1) / 2.0f` cumple `v >= mlo and v <= mhi` (la pareja conserva el periodo: `|r0 + r1 - 2m| <= tm * 2m`).
+- Efecto: `accept(2, v, 2, ECTOPIC)`: los dos latidos brutos quedan `ECTOPIC`, se emiten dos latidos corregidos de valor `v`
+  (suma conservada), entran en `ref` (dos `refPush(v)`, sección 4.5) y cuentan para `outRun` como cualquier latido no
+  `OK`. `prev` no cambia.
+- Los ectópicos grandes (> `t`) producen exactamente la misma salida que la reconstrucción por sumas con `j = 1`, `k = 2`
+  (misma `v`, misma marca); la regla solo cambia el resultado cuando el par está dentro de la tolerancia normal o cuando la
+  vía de tendencia habría aceptado el latido corto.
+- No hay estado nuevo: `td`, `r1` y `v` son locales; el coste es una `tol` adicional (una MAD más: la MAD se puede calcular
+  una sola vez por llamada a `classify()` y reutilizar para `t`, `tm` y `td`; el resultado es idéntico bit a bit).
+- Las series limpias en las que la regla no se dispara producen una salida idéntica bit a bit a la versión sin regla.
+
+### 4.4.2 Apertura del suelo a FC baja (implementada, **desactivada**: `LOWHR_ENABLED = false`)
+
+Con `LOWHR_ENABLED = true` el suelo de la tolerancia normal pasa de `TAU_MIN` a
+`TAU_MIN + TAU_OPEN * u`, con `u = min((m - M_LOW) / M_SPAN, 1.0f)` y solo cuando `m > M_LOW` (en caso contrario el suelo
+es `TAU_MIN` y el resultado es idéntico bit a bit al de la regla desactivada). `u` y `floor` son locales. `tm` (suelo
+`TAU_MATCH_MIN`) y `td` (suelo `TAU_DIP`) no cambian. No hay estado nuevo. Orden de operaciones, en `Float`:
+`d = m - M_LOW; u = d / M_SPAN; if (u > 1.0f) { u = 1.0f; } floor = TAU_MIN + (TAU_OPEN * u)`; `floor <= 0.25 < TAU_MAX`.
+
+**Por qué está desactivada.** En el *held-out* B (semillas nuevas, 55-110 lpm) la regla sube el porcentaje de ventanas
+mostradas y baja las falsas alarmas sin perder sensibilidad (`results/lowhr.txt`), pero rompe la prueba existente de
+bloqueo armónico `tests/test_dfa.py` («strong 53 bpm RSA», amplitud RSA 22 % a 6 s de periodo): el detector entra en un
+régimen estable con ~45 % de latidos marcados y la puerta muestra `--` (el estado sin la regla se recupera a los ~150
+latidos). Esto era así con los reconstruidos fuera de `ref`; con la lógica actual de `accept()` (sección 4.5: los
+reconstruidos `ECTOPIC` entran en `ref`) la prueba **pasa también con la apertura activa** en `float64` y en `float32`
+(`tests/test_dfa.py`, `REPORT.md` 5.10), pero su evaluación *held-out* (sección 5.8 del informe) no se ha repetido con esa
+lógica. Por eso el puerto Monkey C **no debe activarla** todavía (trabajo futuro). Se incluye para que un puerto o un
+cambio posterior pueda activarla; los vectores 21 y 22 se grabaron con la regla activa (`config.LOWHR_ENABLED = true` en
+el JSON) y el 23 es la misma serie con la configuración por defecto.
+
 ### 4.5 `accept(c, v, k, flag)` y `outlier(m)`
 
 ```
 accept(c, v, k, flag):
     marcar los c latidos brutos pend[0..c-1] con flag; quitar c elementos de la cabeza de pend
-    repetir k veces: appendOut(v, flag); refPush(v)
-    outRun = 0
+    repetir k veces: appendOut(v, flag)
+    si (flag == OK): refPush(v); outRun = 0
+    si no:
+        si (flag == ECTOPIC): repetir k veces: refPush(v)      // antes del posible reinicio
+        outRun += 1; si (outRun >= RESEED_N) { refN = 0; refHead = 0; outRun = 0; }
 outlier(m):
     outRun += 1
     if (outRun >= RESEED_N) { refN = 0; refHead = 0; outRun = 0; }
@@ -196,16 +275,115 @@ appendOut(v, flag):
     if (!full) { elapsed = elapsed + v; if (elapsed >= W_MS) { full = true; } }
 ```
 
-`prev` solo cambia en la aceptación como `OK` (y en `markGap`). La reconstrucción conserva la suma de los RR
-consumidos (eje temporal intacto) salvo `outlier(m)`, que sustituye un valor por la mediana.
+`prev` solo cambia en la aceptación como `OK` (y en `markGap`). Todos los latidos no `OK` (reconstruidos y `outlier`) cuentan hacia `outRun` (un `OK` lo pone a 0): `RESEED_N` seguidos vacían `ref`. Solo entran en `ref` los `OK` y las reconstrucciones `ECTOPIC` (mismo número de latidos; el valor `v` cae dentro de la banda de sumas `[mlo, mhi]`, a menos de `tm <= t` de la mediana, la misma banda de un latido normal, de modo que no pueden arrastrar `ref` a un armónico); las reconstrucciones `MISSED` y `EXTRA` (que cambian el número de latidos) y los `OUTLIER` **no** entran en `ref`, para que la referencia no pueda quedar enganchada en un armónico (`2x` o `1/2x` RR: `tests/test_dfa.py`, «no harmonic lock»). Si el reinicio se dispara con un `ECTOPIC`, los `refPush` van primero y `ref` queda vacío. No hay estado ni constantes nuevos. La reconstrucción conserva la suma de los RR consumidos (eje temporal intacto) salvo `outlier(m)`, que sustituye un valor por la mediana.
 
-### 4.6 `markGap()`
+### 4.6 `markGap(gapMs)`
 
-Marca los `pendN` latidos pendientes como `DROPPED`, y pone `refN = refHead = pendN = outRun = 0`, `prev = null`,
-`ringN = ringHead = 0`, `elapsed = 0.0f`, `full = false`. Si hay una evaluación en curso, se aborta (su resultado se
-descarta y la pantalla pasa a `--` con `reason = warmup`). Nunca se interpola a través de un hueco.
+Marca los `pendN` latidos pendientes como `DROPPED` (en cualquier caso). Si `SOFT_GAP_ENABLED`, `0 <= gapMs <= G_SOFT_MS` y
+`ringN > 0`, es un hueco corto (4.6.1). En cualquier otro caso (`gapMs < 0`, `gapMs > G_SOFT_MS`, anillo vacío o modo
+desactivado) es el **reinicio duro**: `refN = refHead = pendN = outRun = 0`, `prev = null`, `ringN = ringHead = 0`,
+`elapsed = 0.0f`, `full = false`, `juncPending = false`. Si hay una evaluación en curso, se aborta (su resultado se descarta y
+la pantalla pasa a `--` con `reason = warmup`). Nunca se interpola a través de un hueco.
 
 Al final de una actividad no se vacía `pend` (los vectores tampoco lo hacen).
+
+### 4.6.1 Hueco corto (adoptado: `SOFT_GAP_ENABLED = true`)
+
+Un hueco de señal de `gapMs <= G_SOFT_MS` **no vacía la ventana**. Los latidos limpios a ambos lados se conservan, no se
+interpola nada a través del hueco, el primer latido corregido tras él lleva la marca `JUNC`, el DFA descarta, por escala, solo
+las cajas que cruzan la unión y **toda ventana que contiene una unión se publica con `transitional = true`** (el marcador `~`
+de 5.1: no hay campo FIT nuevo). Efecto: alpha1 vuelve unos segundos después del hueco en lugar de a los 120 s, y nunca se
+presenta como limpio un valor calculado con un hueco dentro (`REPORT.md`, sección 5.9).
+
+**Medida del hueco (fuera del motor).** `gapMs` es el tiempo de reloj entre el último latido recibido y el primero tras el
+hueco, en ms enteros. Lo mide quien detecta el hueco: el receptor ANT+ (`onAntBeatGap`) conoce `rxElapsed`; el temporizador de
+3 s (`checkStale`) solo sabe que ya se superó `GAP_S`. Orden: (i) si vuelven latidos con `gapMs <= G_SOFT_MS`, `markGap(gapMs)`
+**antes** de añadir el primer latido posterior; (ii) si pasan más de `G_SOFT_MS` sin latidos, `markGap(-1)` en ese momento, sin
+esperar al siguiente latido; (iii) cambio o reconexión de sensor e inicio de actividad: `markGap(-1)`. Mientras no lleguen
+latidos durante más de `GAP_S` el campo muestra `--` (pantalla, como hoy) sin llamar al motor.
+
+```
+markGap(gapMs):
+    marcar los pendN latidos pendientes como DROPPED                         // 4.6
+    if (SOFT_GAP_ENABLED and gapMs >= 0 and gapMs <= G_SOFT_MS and ringN > 0) {
+        pendN = 0; prev = null; outRun = 0        // ref, refN, refHead, ring, elapsed y full SE CONSERVAN
+        juncPending = true
+        el último resultado publicado, si existe, pasa a transitional = true   // su valor se mantiene, con `~`
+        return                                    // no se aborta la evaluación en curso (su instantánea es independiente)
+    }
+    reinicio duro de 4.6 (incluye juncPending = false)
+```
+
+Estado del corrector tras un hueco corto (decisión del estudio de desarrollo, `REPORT.md` 5.9): **se conserva `ref`** (si se
+vacía, con artefactos el cociente de SD frente al diseño sube de ~1.0 a 1.4-1.6 en desarrollo; mecanismo probable, no aislado:
+mientras `refN < K` la tolerancia es `TAU_SEED = 0.25` y la regla del par (4.4.1) no actúa), **se olvida `prev`** (es de hace
+>= 3 s), se descartan los latidos pendientes (`DROPPED`, como siempre: el hueco efectivo crece en <= 5 latidos) y `outRun`
+vuelve a 0. Un salto brusco de FC dentro del hueco deja más latidos marcados no `OK` (la puerta oculta la ventana: falla hacia
+`--`, no hacia un valor erróneo).
+
+`appendOut(v, flag)` escribe `ringFlag[ringHead] = flag | (juncPending ? JUNC : 0)` y después `juncPending = false`: el primer
+latido corregido emitido tras `markGap(gapMs)` lleva la marca. El tiempo del hueco **no** entra en `elapsed` ni en la suma de la
+ventana (la ventana son siempre 120 s de RR corregido real; con una unión abarca `120 s + hueco`).
+
+**Instantánea (P0).** Antes del bucle de la sección 5: `jn = 0; jover = false`. En el bucle (más viejo a más nuevo, índice `j`
+dentro de la ventana), con `fl = ringFlag[idx]`:
+
+```
+if ((fl & JUNC) != 0 and j > 0) { if (jn < JMAX) { junc[jn] = j; jn += 1; } else { jover = true; } }
+if ((fl & 0x7F) != OK) { nf += 1; run += 1; best = max(best, run); } else { run = 0; }   // la marca JUNC no cuenta como artefacto
+```
+
+`junc[]` queda en orden creciente. Una marca en `j = 0` no separa nada y se ignora. El % de artefactos solo cuenta latidos
+reales (no hay latidos sintéticos en el hueco). Al final de P0, tras el marcador de 5.1:
+
+```
+if (jn > 0 or jover or juncPending) { transitional = true; }      // la ventana tiene un hueco dentro o termina antes de uno
+```
+
+`juncPending` cubre las evaluaciones entre `markGap` y la clasificación del primer latido posterior (<= `LOOK` latidos): la
+ventana aún no contiene la unión, pero termina antes del hueco. Resultado: **ninguna ventana mostrada sin `~` contiene un hueco**
+(comprobado en `tests/test_dfa.py` y en *held-out*: 0 de 2 051 y 0 de 1 461 ventanas sin marcar). `transitional` se calcula
+aunque la ventana no se muestre.
+
+**Puerta.** Entre las reglas 4 y 5 de la sección 5: «4b. `jover` → `gaps`». Además, `gaps` si en E4 alguna escala no conserva
+suficientes cajas (abajo).
+
+**E1-E3 sin cambios** (opción (b) de las evaluadas: *smoothness priors* sobre toda la ventana, como si los latidos de la
+unión fueran contiguos; la opción (c), detrendar cada lado por separado, fue peor, `REPORT.md` 5.9). **E4**, por escala `n_s`:
+
+```
+nb = n / n_s; nbv = 0; tot = 0.0f
+for b in 0..nb-1:
+    base = b * n_s
+    skip = false
+    for q in 0..jn-1: if (junc[q] > base and junc[q] < base + n_s) { skip = true; }   // la caja cruza la unión
+    if (skip) { continue }
+    nbv += 1
+    (cuerpo de la caja de la sección 6, sin cambios)
+if (nbv * VALID_DEN < nb * VALID_NUM) { gaps }          // quedan menos de 5/6 de las cajas de la rejilla
+ms[n_s] = tot / (nbv * n_s).toFloat()                   // F^2(n_s) con las cajas válidas
+(resto de E4 y E5 sin cambios)
+```
+
+Una unión en `j` cruza la caja `b` solo si `b * n_s < j < (b + 1) * n_s`: si `j` es múltiplo de `n_s` no se descarta ninguna
+caja en esa escala. Con `jn = 0`, `nbv = nb` y el resultado es el de la sección 6. Las escalas se evalúan en orden creciente y
+la primera que falla termina la evaluación con `gaps`. `reason = gaps` muestra `--` (el motor puede reutilizar el texto de `Gap`).
+
+**Coste por fase (`n = 440`).** P0 (sección 5): +`n` pruebas de bit enteras, <= 3 escrituras y una condición booleana (sobre ~1 800
+operaciones `Float`). P1 (E2) y P2 (E3, perfil): **nada**. Fases de escalas (SPEC P2-P4, motor P3-P9): por caja hasta `jn <= 3`
+pares de comparaciones enteras y, por escala, una multiplicación-comparación entera; la escala 4 de `n = 440` tiene 110 cajas
+(<= 330 pares, ~0.3 k operaciones enteras frente a ~3 k `Float` de la escala), y el trabajo `Float` baja un poco porque se saltan
+<= `jn` cajas por escala. Ningún bucle nuevo es no acotado. **Memoria:** sin arrays nuevos (bit 7 del `ByteArray` de banderas
+existente, `junc[3]`, `jn`, `jover`, `juncPending`).
+
+**Qué debe portar el motor** (lista mínima): (1) `markGap(gapMs)` y la medida del hueco en `Alpha1Field` y los receptores (hoy
+`gap()` actúa a los 3 s; con 4.6.1, `markGap(gapMs)` al volver el latido o `markGap(-1)` a los `G_SOFT_MS`; entre los 3 s y la
+vuelta, el campo solo oculta el valor); (2) `juncPending` y el bit 7 en `appendOut`, y la máscara `0x7F` donde se lea `ringFlag`;
+(3) en P0, la lista `junc[]`, `jn`, `jover` y `transitional = true` si `jn > 0 or jover or juncPending`; (4) la regla 4b, la omisión
+de cajas y la regla de cajas válidas en E4 y el valor `gaps` en las razones; (5) un hueco corto **no** llama a `showNothing()`, ni
+pone `_afterGap`, ni aborta la evaluación en curso, y pone `transitional = true` en el último resultado publicado; (6) el
+marcador `GAP` del FIT se sigue escribiendo; (7) el arnés de vectores lee `input.mark_gap_ms` (opcional; ausente = `-1` para
+todos los huecos) y llama a `markGap(ms)`.
 
 ## 5. Ventana y regla de puerta
 
@@ -249,7 +427,12 @@ if (hi >= 0.0f) {
     mean = (60000.0f * tc.toFloat()) / tt
     transitional = ((hi - lo) >= (TRANS_REL * mean))
 }
+if (jn > 0 or jover or juncPending) { transitional = true; }     // 4.6.1: la ventana tiene un hueco corto dentro o termina antes de uno
 ```
+
+`jn`, `jover` y `juncPending` los deja el mismo bucle (4.6.1). Con la última línea `transitional` también significa «esta ventana contiene un hueco
+corto: tratar el valor con cautela»: suprime las alertas y las estadísticas de vuelta limpia igual que un cambio de FC, y se escribe en el mismo
+campo FIT.
 
 El marcador se calcula para toda ventana, pero se independiza de la puerta: no cambia `show`, `reason` ni `alpha1`. En
 pantalla, si `show && transitional`, se muestra el valor con un marcador de texto (p. ej. `~`) además del color; en el
@@ -257,7 +440,10 @@ FIT se escribe `transitional` (booleano por registro, valor de la última evalua
 conjunto de desarrollo (`results/transitional.txt`): en *held-out*, sensibilidad 91.1 % para ventanas cuyo alpha1 se
 desvía más de 0.10 por el cambio de FC y 3.8 % de marcas en ventanas estables o de rampa lenta.
 
-Puerta, en este orden (la primera que se cumple da la razón):
+El mismo recorrido de P0 extrae las uniones de los huecos cortos y enmascara la bandera (4.6.1), y al final de P0 la ventana con una unión
+(o con una unión pendiente) pasa a `transitional = true`.
+
+Puerta, en este orden (la primera que se cumple da la razón; la regla «4b» de 4.6.1 va entre la 4 y la 5):
 
 1. `!full` → `warmup` (aún no hay 120 s de RR corregido desde el último `markGap`).
 2. `n < N_MIN` → `few_beats` (FC media < 50 lpm en la ventana).
@@ -363,7 +549,10 @@ la evaluación se siguen añadiendo al anillo (la instantánea `x` es independie
 
 Total por evaluación (contadores de `dfa_f32.py`, `n = 440`): 35 415 sumas/restas, 16 421 multiplicaciones, 4 007
 divisiones y 13 logaritmos (55 856 operaciones). Para `n = 320` (160 lpm): 40 587. El coste por latido (sección 4) es
-como máximo 2 ordenaciones por inserción de 11 elementos (≤ 110 comparaciones cada una) más ~30 operaciones.
+como máximo 4 ordenaciones por inserción de 11 elementos (≤ 110 comparaciones cada una: la mediana de `ref` y las 3 MAD de
+`t`, `tm` y `td`; 2 si la MAD se reutiliza, ver 4.2) más ~40 operaciones.
+El motor reparte E4 en las fases P3-P9 (dos escalas por fase, P9 = escala 16), P1 = E2 y P2 = E3. El hueco corto de 4.6.1 añade
+trabajo entero acotado a P0 (lista de uniones y bandera) y a P3-P9 (omisión de cajas y regla de cajas válidas) y **nada** a P1 ni P2.
 Si la fase más pesada disparase el *watchdog* en el reloj real, dividir P2-P4 en más fases (cada escala cuesta ~7 `n`
 operaciones y es independiente); el resultado no cambia.
 
@@ -383,7 +572,23 @@ fuese excesiva, `d`, `l1` y `u` pueden alojarse en un único `Array` de `3*CAP`.
 
 Formato de `vectors/*.json`: `input.rr_ticks`, `input.rr_ms`, `input.mark_gap_before_beat` (llamar a `markGap()` antes de
 añadir ese latido, índice desde 0), `input.evaluate_after_beat` (evaluar de forma completa y síncrona tras añadir ese
-latido); `expected.raw_flags` (uno por latido bruto), `expected.corrected_hex` / `corrected_flags` (todos los latidos
+latido); opcional `input.mark_gap_ms` (una duración de hueco en ms por cada índice de `mark_gap_before_beat`, mismo orden: el
+argumento de `markGap(gapMs)`; ausente = `-1` para todos = hueco desconocido = reinicio duro, como en los vectores 01-23); `expected.raw_flags` (uno por latido bruto), `expected.corrected_hex` / `corrected_flags` (todos los latidos
 corregidos emitidos desde el inicio, en orden, incluidos los anteriores a un hueco), `expected.evaluations[]` con
 `reason`, `n`, `art_pct_hex`, `show`, `transitional` y, si hay número, `alpha1_hex` y `alpha1_f64`. El marcador
 `transitional` debe coincidir exactamente. Los vectores 17 (sprint, marcado) y 18 (estable, no marcado) lo ejercitan.
+Los vectores 19 (ectópicos leves 10-15 %, 1.5 %: marcados `ECTOPIC`, valor mostrado) y 20 (4 %: detectados, razón
+`artifacts`) ejercitan la regla 4.4.1. Los vectores 21 y 22 llevan `config.LOWHR_ENABLED = true` y ejercitan la regla opcional
+4.4.2 (el puerto debe activarla solo para esos vectores); 23 es la misma serie que 21 con la configuración por defecto
+(2 latidos `ECTOPIC` aislados y valor mostrado en las ocho evaluaciones: con los `ECTOPIC` fuera de `ref` tenía 12 marcados
+y la última evaluación era `artifacts`; regenerado con la regla de `accept()` de 4.5, igual que el 12 de ruido uniforme). El vector 08 se regeneró con la regla 4.4.1: el par con
+prematuridad ~16 % de los latidos 133-134, antes `OK` + `OUTLIER`, ahora `ECTOPIC` + `ECTOPIC` (primera evaluación: alpha1
+0.610 -> 0.664).
+Los vectores 24-28 ejercitan el hueco corto de 4.6.1 con la configuración por defecto (sin `config`; todos llevan `input.mark_gap_ms`):
+el 24 (un hueco de 4.4 s a 150 lpm: ventana conservada, alpha1 mostrado al instante y **`transitional = true` en todas las evaluaciones
+posteriores**, `false` antes), el 25 (la misma entrada con `mark_gap_ms = -1`: hueco de longitud desconocida, reinicio duro, `warmup`
+durante 120 s; sustituye al antiguo `25_soft_gap_default`, que con el modo activado por defecto ya no era la configuración por defecto),
+el 26 (huecos de 3.4, 5.1, 5.7 y 3.8 s: el cuarto supera `JMAX` y da `gaps`; un hueco de 7.6 s > `G_SOFT_MS` es un reinicio duro,
+`warmup`), el 27 (dos huecos con el 2 % de artefactos alrededor; `DROPPED` en los pendientes, `ref` conservada) y el 28 (55 lpm,
+`n ~ 108`, dos uniones: a algunas escalas les quedan menos de 5/6 de las cajas, `gaps`; alpha1 cuando la primera unión sale de la
+ventana, sin `~` por esa causa). Los vectores 01-23 no cambian (sin huecos cortos el modo no cambia ni un bit).

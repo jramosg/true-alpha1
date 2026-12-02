@@ -207,7 +207,7 @@ class SensorManager {
 
     public function onAntBeatGap() as Void {
         if (_running && _locked == 1) {
-            _queue.pushGap(System.getTimer());
+            _queue.pushGap(System.getTimer(), true);
         }
     }
 
@@ -229,7 +229,8 @@ class SensorManager {
         if (_running && _locked != 1) {
             _status = StrapStatus.SEARCHING;
             if (_locked == 2) {
-                _queue.pushGap(System.getTimer());
+                // A reconnection: the hole is not measured (SPEC 1, 4.6.1).
+                _queue.pushGap(System.getTimer(), false);
             }
         }
     }
