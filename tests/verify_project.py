@@ -97,7 +97,7 @@ def check_manifest():
         return None
     a = app.attrib
     expect = {
-        "id": "14b10cb1-e3df-4541-b428-ea0ec54d87ff",
+        "id": "c8b8a0ad-347c-4cb0-8b65-25784a80362d",
         "type": "datafield",
         "entry": "Alpha1App",
         "name": "@Strings.AppName",
