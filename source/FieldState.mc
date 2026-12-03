@@ -43,6 +43,24 @@ class FieldState {
     public var vt1 as Float = 0.75f;
     public var vt2 as Float = 0.50f;
 
+    // Bike set (Alpha1Field.refreshBike): used when `bike` is true.
+    public var bike as Boolean = false;
+    public var sWatt as String = "";
+    public var sAlphaShort as String = "";
+    public var wText as String = "--";
+    // Caption under the large power: "W 3s" ("W" when not averaged).
+    public var wCaption as String = "";
+    // First cell putBikeGrid draws: 1 when the layout shows power on its own
+    // (large size), 0 otherwise.
+    public var gridFirst as Number = 0;
+    // Row-major, two per row, in order of priority: power, lap power, heart
+    // rate, lap alpha1, alpha1 of the last N minutes, artifacts / battery.
+    public var cells as Array<String> =
+        ["", "", "", "", "", ""] as Array<String>;
+    // alpha1 behind cells 3 and 4 (coloured by zone), -1 = none yet.
+    public var lapAlpha1 as Float = -1.0f;
+    public var alphaAvg as Float = -1.0f;
+
     private var _spark as Array<Float> =
         new [Limits.SPARK_N] as Array<Float>;
     private var _head as Number = 0;   // slot of the oldest sample

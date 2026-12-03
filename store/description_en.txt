@@ -9,8 +9,8 @@ HOW TRUEALPHA1 WORKS
 1. Smoothness Priors Detrending (λ = 500) on Your Watch
 A banded LDL' Smoothness Priors solver (λ = 500, as in published α1 threshold work; equivalence with Kubios not verified) runs on the watch in 10 light phases to stay clear of the compute() watchdog in the simulator. Real-hardware timing is still to be measured.
 
-2. Causal Artifact Correction + Quality Gate (< 3%)
-A causal median/MAD classifier reconstructs missed, extra and ectopic beats while preserving the time axis. If corrected beats reach 3%, a burst exceeds 9 beats or the signal drops (> 3 s), it shows "--" and why (Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR). A drop up to 6 s keeps the window (value flagged "~"); longer restarts it. Ectopic beats <~8% go undetected.
+2. Causal Artifact Correction + Quality Gate (under 3%)
+A causal median/MAD classifier reconstructs missed, extra and ectopic beats while preserving the time axis. If corrected beats reach 3%, a burst exceeds 9 beats or the signal drops (over 3 s), it shows "--" and why (Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR). A drop up to 6 s keeps the window (value flagged "~"); longer restarts it. Ectopic beats below about 8% go undetected.
 
 3. Sharp HR-Transition Marker (~)
 A sudden sprint, hill surge or interval jump inflates DFA α1 for ~2 minutes. TrueAlpha1 detects rapid heart-rate shifts in the window and marks the zone with "~" (transitional = 1 in FIT), so a transient spike is less likely to pass for easy Zone 2. It flags the value; it does not correct it.

@@ -9,8 +9,8 @@ CÓMO FUNCIONA TRUEALPHA1
 1. Smoothness Priors (λ = 500) en el reloj
 Factorización LDL' en banda de Smoothness Priors (λ = 500, como en los trabajos publicados sobre α1; equivalencia con Kubios sin verificar), en 10 fases ligeras para no disparar el watchdog en el simulador. Tiempo en reloj real por medir.
 
-2. Corrector causal + puerta de calidad (< 3%)
-Reconstruye latidos omitidos, extra y ectópicos respetando el eje temporal. Con artefactos ≥ 3%, ráfaga > 9 latidos o corte de señal (> 3 s), muestra "--" y la causa (Calentando, Corte, Sin señal, Artefactos, FC baja, RR plano). Un corte ≤ 6 s conserva la ventana (con "~"); uno mayor la reinicia. Ectópicos < ~8% no se detectan.
+2. Corrector causal + puerta de calidad (por debajo del 3%)
+Reconstruye latidos omitidos, extra y ectópicos respetando el eje temporal. Con artefactos ≥ 3%, ráfaga de más de 9 latidos o corte de señal (más de 3 s), muestra "--" y la causa (Calentando, Corte, Sin señal, Artefactos, FC baja, RR plano). Un corte ≤ 6 s conserva la ventana (con "~"); uno mayor la reinicia. Los ectópicos por debajo de un 8% aproximado no se detectan.
 
 3. Aviso de transición brusca de FC (~)
 Un sprint, una cuesta fuerte o el inicio de una serie inflan el α1 durante ~2 minutos. TrueAlpha1 detecta saltos bruscos de pulso en la ventana y marca la zona con "~" (transitional = 1 en el FIT): es menos probable confundir ese pico con Zona 2. Avisa; no corrige.

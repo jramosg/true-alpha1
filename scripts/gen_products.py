@@ -2,9 +2,10 @@
 """Generate the <iq:products> block of manifest.xml from the Connect IQ SDK.
 
 A product is a target when its device file says that a data field gets at
-least MIN_HEAP bytes of heap, the device supports the manifest's
-minApiLevel, and it is a watch (Edge bike computers and outdoor handhelds
-are out of scope, see EXCLUDE_PREFIXES).
+least MIN_HEAP bytes of heap and the device supports the manifest's
+minApiLevel. Watches and Edge bike computers are targets; outdoor handhelds
+are out of scope (see EXCLUDE_PREFIXES). The Edge 130/520 class has a 32 KB
+data field heap, so MIN_HEAP leaves it out.
 
   gen_products.py            print the product ids (one per line)
   gen_products.py --write    rewrite the generated blocks in manifest.xml
@@ -37,9 +38,9 @@ DEVICES = os.path.expanduser(
     )
 )
 MIN_HEAP = 131072
-# Out of scope: bike computers and handheld GPS units.
+# Out of scope: handheld GPS units. Edge bike computers are in scope.
 EXCLUDE_PREFIXES = (
-    "edge", "gpsmap", "oregon", "montana", "rino", "etrex",
+    "gpsmap", "oregon", "montana", "rino", "etrex",
 )
 # Devices that listed fine but failed to compile, with the reason.
 EXCLUDE_IDS = {}

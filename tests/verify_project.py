@@ -97,7 +97,9 @@ def check_manifest():
         return None
     a = app.attrib
     expect = {
-        "id": "c8b8a0ad-347c-4cb0-8b65-25784a80362d",
+        # beta/edge-bike: the id of the earlier BETA app in the portal. The
+        # public listing (main) uses c8b8a0ad-347c-4cb0-8b65-25784a80362d.
+        "id": "14b10cb1-e3df-4541-b428-ea0ec54d87ff",
         "type": "datafield",
         "entry": "Alpha1App",
         "name": "@Strings.AppName",
@@ -145,7 +147,7 @@ def check_manifest():
         else:
             ok("gen_products.py --check: " + gen.stdout.strip())
     for p in products:
-        if p.startswith(("edge", "gpsmap", "oregon", "montana", "rino", "etrex")):
+        if p.startswith(("gpsmap", "oregon", "montana", "rino", "etrex")):
             fail(f"manifest.xml: out-of-scope product {p}")
     return a["version"]
 
@@ -226,7 +228,7 @@ def png_size(path):
 
 def check_icons_and_images():
     for rel, want in [("resources/drawables/launcher_icon.png", 40)] + [
-        (f"resources-icon{n}/drawables/launcher_icon.png", n) for n in (38, 54, 56, 60, 61, 65, 70)
+        (f"resources-icon{n}/drawables/launcher_icon.png", n) for n in (35, 36, 38, 39, 54, 56, 60, 61, 62, 65, 68, 70)
     ]:
         if not exists(rel):
             fail(f"missing icon {rel}")
@@ -864,6 +866,34 @@ def check_keys_not_committed():
 # --------------------------------------------------------------------------
 
 
+def check_store_texts():
+    """The portal rejects < and > and caps a field at 4000 characters; the
+    single paste file must equal what the one-field files say."""
+    import glob
+
+    texts = sorted(glob.glob(os.path.join(ROOT, "store", "*.txt"))
+                   + glob.glob(os.path.join(ROOT, "store", "beta_edge", "*.txt")))
+    bad = False
+    for f in texts:
+        t = open(f, encoding="utf-8").read()
+        rel = os.path.relpath(f, ROOT)
+        if "<" in t or ">" in t:
+            fail(f"{rel}: contains < or >, which the Connect IQ portal rejects")
+            bad = True
+        if len(t.strip()) > 4000 and not f.endswith("PASTE_IN_PORTAL.txt"):
+            fail(f"{rel}: {len(t.strip())} characters, over the 4000 limit")
+            bad = True
+    paste = os.path.join(ROOT, "store", "beta_edge", "PASTE_IN_PORTAL.txt")
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import make_portal_paste
+
+    if not os.path.exists(paste) or open(paste, encoding="utf-8").read() != make_portal_paste.build():
+        fail("store/beta_edge/PASTE_IN_PORTAL.txt is out of date: run scripts/make_portal_paste.py")
+        bad = True
+    if not bad:
+        ok(f"{len(texts)} store text files: no < or >, within 4000 characters, paste file current")
+
+
 def check_versions(version):
     if not version:
         return
@@ -910,6 +940,7 @@ def main():
     check_debug_only()
     check_keys_not_committed()
     check_versions(version)
+    check_store_texts()
     if "--build" in sys.argv:
         check_build()
     print()
