@@ -9,7 +9,7 @@ window) from a chest strap, next to heart rate and pace, and writes both raw RR
 intervals (with per-beat artifact verdicts) and live alpha1 values to the FIT
 file for offline analysis.
 
-**Version 0.1.0, available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66).** Tested end to end in the Connect IQ 9.3.0
+**Version 1.0.0, available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66).** Tested end to end in the Connect IQ 9.3.0
 simulator with the full validated DFA alpha1 pipeline (`source/Alpha1Engine.mc`
 ported from `research/dfa/SPEC.md`), bit-exact with the reference `float32`
 port across the 28 research test vectors (the short signal gap included) and a
@@ -160,7 +160,7 @@ Two things the raw RR (`rr_ticks[6]`, `rr_flag[6]`) depends on:
 least 128 KB of heap (`scripts/gen_products.py` generates the list in
 `manifest.xml` from the SDK device files). Devices with less (for example
 fenix 6 and Forerunner 245, 32 KB) cannot run it. Edge bike computers and
-handheld GPS units are out of scope in v0.1.0.
+handheld GPS units are out of scope in v1.0.0.
 
 ## Limitations & documentation
 
@@ -177,7 +177,7 @@ handheld GPS units are out of scope in v0.1.0.
   false flags on real resting recordings from 30 to 18; the pre-registered
   criterion for the held-out artifact interval was not met, see CHANGELOG.
 * No respiration rate, power, readiness, or automatic threshold detection in
-  v0.1.0 (see [docs/FUTURE_IMPROVEMENTS.md](docs/FUTURE_IMPROVEMENTS.md)).
+  v1.0.0 (see [docs/FUTURE_IMPROVEMENTS.md](docs/FUTURE_IMPROVEMENTS.md)).
 * Further reading: [docs/STORE_LISTING.md](docs/STORE_LISTING.md) (Connect IQ
   Store copy & comparison), [docs/METHODS.md](docs/METHODS.md) (Monkey C engine
   vs `SPEC.md`), [docs/VALIDATION.md](docs/VALIDATION.md) (test evidence and

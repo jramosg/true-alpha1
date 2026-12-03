@@ -6,7 +6,7 @@
                     entry="Alpha1App"
                     launcherIcon="@Drawables.LauncherIcon"
                     minApiLevel="3.2.0"
-                    version="0.1.0">
+                    version="1.0.0">
         <iq:products>
             <!-- BEGIN GENERATED PRODUCTS (scripts/gen_products.py) -->
             <iq:product id="approachs50"/>

@@ -3,7 +3,7 @@
 TrueAlpha1 is available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66). The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.1.0] - 2026-12-03
+## [1.0.0] - 2026-12-03
 
 First public version. The data field works end to end in the
 simulator with the validated alpha1 pipeline; it has not run on a watch with

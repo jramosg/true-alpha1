@@ -1,4 +1,4 @@
-Versión 0.1.0 — Lanzamiento inicial
+Versión 1.0.0 — Lanzamiento inicial
 
 • Smoothness Priors completo (λ = 500, factorización LDL' en 10 fases) + DFA-1 en escalas 4–16 sobre ventana móvil de 120 s.
 • Corrección causal de artefactos por mediana/MAD con reconstrucción de sumas y puerta estricta < 3% (motivos explícitos: Calentando, Corte, Sin señal, Artefactos, FC baja, RR plano).

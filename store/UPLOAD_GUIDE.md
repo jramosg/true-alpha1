@@ -26,7 +26,7 @@ Upload the compiled multi-device release package:
 | **Category** | `Health & Fitness` / `Running` |
 | **Pricing** | `Free` |
 | **Supported Languages** | `English`, `Spanish` |
-| **Version** | `0.1.0` |
+| **Version** | `1.0.0` |
 
 ### Descriptions & Release Notes (Plain Text — No Markdown)
 Garmin Connect IQ strips/ignores Markdown and enforces a **4,000-character limit** per field. Both descriptions are currently under the limit (check after any edit with `wc -m store/description_en.txt store/description_es.txt`) and keep the *Data Recording = Every Second* (Smart Recording) and pause `GAP` notes. Paste directly from these plain-text files:

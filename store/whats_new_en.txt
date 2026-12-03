@@ -1,4 +1,4 @@
-Version 0.1.0 — Initial Release
+Version 1.0.0 — Initial Release
 
 • Full Smoothness Priors detrending (λ = 500, 10-phase LDL' solver) + DFA-1 over scales 4–16 on a 120 s rolling window.
 • Causal median/MAD artifact correction with sum matching and strict < 3% quality gate (explicit status causes: Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR).

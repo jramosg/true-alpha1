@@ -1,6 +1,6 @@
 # Ideas de mejora futura (`TrueAlpha1`)
 
-Este documento recoge propuestas concretas de evolución para **TrueAlpha1**, ordenadas por impacto y horizonte técnico, partiendo del estado actual de la versión `0.1.0` (`source/Alpha1Engine.mc`, `docs/METHODS.md` y los hallazgos abiertos de `research/dfa/REPORT.md`).
+Este documento recoge propuestas concretas de evolución para **TrueAlpha1**, ordenadas por impacto y horizonte técnico, partiendo del estado actual de la versión `1.0.0` (`source/Alpha1Engine.mc`, `docs/METHODS.md` y los hallazgos abiertos de `research/dfa/REPORT.md`).
 
 ---
 
@@ -8,7 +8,7 @@ Este documento recoge propuestas concretas de evolución para **TrueAlpha1**, or
 
 Antes de añadir funciones nuevas, el mayor salto de valor está en cerrar las incógnitas de hardware tras las primeras salidas reales:
 
-1. ~~**Alinear `README.md` y crear `docs/VALIDATION.md`:**~~ *(completado en v0.1.0)*.
+1. ~~**Alinear `README.md` y crear `docs/VALIDATION.md`:**~~ *(completado en v1.0.0)*.
 2. **Validación en reloj físico + banda pectoral en carrera (Polar H10 / Garmin HRM-Pro):**
    - Comprobar si un *data field* puede abrir un canal **ANT+** libre mientras el propio reloj mantiene la banda emparejada nativamente para FC.
    - Medir tiempos reales de cada fase `P0..P9` en CPU física: si el margen frente al *watchdog* real es holgado, **volver a refrescar $\alpha_1$ cada 5 s** (`ENGINE_PERIOD = 5`, como en `SPEC.md`) en lugar de cada 10 s.
@@ -45,11 +45,11 @@ Antes de añadir funciones nuevas, el mayor salto de valor está en cerrar las i
 
 ## 3. Experiencia en carrera y dispositivos soportados
 
-1. ~~**Alertas hápticas / sonoras con histéresis:**~~ *(implementado en v0.1.0: alertas por vibración `alertMode` con 3 evaluaciones consecutivas `!transitional`, histéresis y pausa mínima).*
-2. ~~**Métricas por vuelta (`MESG_TYPE_LAP`) sin contaminación de la vuelta previa (`lap_alpha1_avg` y `lap_alpha1_end`):**~~ *(implementado en v0.1.0 descartando `t_lap < 120 s`).*
+1. ~~**Alertas hápticas / sonoras con histéresis:**~~ *(implementado en v1.0.0: alertas por vibración `alertMode` con 3 evaluaciones consecutivas `!transitional`, histéresis y pausa mínima).*
+2. ~~**Métricas por vuelta (`MESG_TYPE_LAP`) sin contaminación de la vuelta previa (`lap_alpha1_avg` y `lap_alpha1_end`):**~~ *(implementado en v1.0.0 descartando `t_lap < 120 s`).*
 3. **Modo pantalla completa (`Large`) ampliado (Distancia y Tiempo de vuelta en vivo):**
-   - El ritmo medio de vuelta (`Lap avg pace`) y el `α1` de vuelta en la fila secundaria (`Lap 0.82`, cediendo sitio a la batería al conectar o si baja de `20 %`) ya están disponibles en v0.1.0; queda para v0.2 añadir distancia/tiempo de vuelta dedicados si se desea sustituir la vista actual.
-4. ~~**Flecha de tendencia:**~~ *(implementado en v0.1.0 junto al marcador de zona).*
+   - El ritmo medio de vuelta (`Lap avg pace`) y el `α1` de vuelta en la fila secundaria (`Lap 0.82`, cediendo sitio a la batería al conectar o si baja de `20 %`) ya están disponibles en v1.0.0; queda para v0.2 añadir distancia/tiempo de vuelta dedicados si se desea sustituir la vista actual.
+4. ~~**Flecha de tendencia:**~~ *(implementado en v1.0.0 junto al marcador de zona).*
 5. **Soporte para ciclocomputadores Garmin Edge y Potencia (W):**
    - En ciclismo la banda pectoral sufre mucho menos ruido mecánico que corriendo, por lo que DFA $\alpha_1$ funciona especialmente bien. Añadir los productos Edge al `manifest.xml` y ofrecer **Potencia (W / W medios 3 s)** como métrica secundaria alternativa al ritmo/velocidad abriría el campo a ciclismo y triatlón.
 6. **Optimización de RAM para relojes de 64 KB (e incluso 32 KB):**

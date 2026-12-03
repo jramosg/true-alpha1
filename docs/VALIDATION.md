@@ -1,6 +1,6 @@
-# Validación de TrueAlpha1 (v0.1.0)
+# Validación de TrueAlpha1 (v1.0.0)
 
-Este documento resume qué se ha comprobado en `TrueAlpha1` v0.1.0, con qué métodos y qué queda pendiente de probar en hardware real (reloj + banda pectoral en carrera). La descripción línea a línea del motor frente a `research/dfa/SPEC.md` está en `docs/METHODS.md` y los estudios numéricos previos en `research/dfa/REPORT.md`.
+Este documento resume qué se ha comprobado en `TrueAlpha1` v1.0.0, con qué métodos y qué queda pendiente de probar en hardware real (reloj + banda pectoral en carrera). La descripción línea a línea del motor frente a `research/dfa/SPEC.md` está en `docs/METHODS.md` y los estudios numéricos previos en `research/dfa/REPORT.md`.
 
 > **Alcance honesto de la evidencia.** Toda la ejecución de `Alpha1Engine` y del campo de datos hasta la fecha procede de pruebas unitarias y de simulador en Connect IQ SDK 9.3.0 con datos sintéticos y los 28 vectores de `research/dfa/vectors/` (los vectores 24 a 28 ejercitan el hueco corto de la SPEC 4.6.1, que forma parte del producto). **No** se ha ejecutado todavía en un reloj Garmin físico con una banda pectoral real en carrera, ni se ha contrastado contra ECG o Kubios HRV.
 
