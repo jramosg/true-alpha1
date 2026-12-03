@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install numpy and scipy
+        run: python -m pip install numpy scipy
+
+      - name: Static project checks
+        run: python3 tests/verify_project.py
+
+      - name: Reference comparison checks
+        run: python3 -B tests/test_compare_reference.py
+
+      - name: DFA research checks
+        run: python3 -B research/dfa/tests/test_dfa.py

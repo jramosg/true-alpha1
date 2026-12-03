@@ -1,5 +1,7 @@
 # TrueAlpha1
 
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
+
 A Garmin Connect IQ **data field** for running that shows live **DFA alpha1**
 (the short-term fractal scaling exponent of the RR intervals over a 120 s
 window) from a chest strap, next to heart rate and pace, and writes both raw RR
@@ -266,3 +268,11 @@ DFA alpha1 pipeline), `SensorManager` with `AntHrmReceiver` and
 `BleHrmReceiver` (adapted from TrueHRV), `RrQueue`, `FitFields`, `Layouts`,
 `FieldState`, `Settings`, `Limits` (every buffer size), and `ReplaySource`
 (debug builds only).
+
+## License
+
+Code under the **[PolyForm Noncommercial License 1.0.0](LICENSE)**: you may read, use, modify and share it for **noncommercial** purposes (personal use, study, research, teaching). Commercial use, including redistributing the app or derivatives in paid stores or services, needs written permission from the copyright holder. This is a source-available license, not an OSI open source one. The TrueAlpha1 name and logo are not covered by the license.
+
+## Related repositories
+
+This repository holds only the watch app, its documentation and the DFA research (`research/dfa/`). The TrueAlpha1 Lab web analyzer (FastAPI backend and Astro frontend) is a private repository; its backend imports `research/dfa/` from this one.

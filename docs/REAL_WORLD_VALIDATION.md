@@ -41,7 +41,7 @@ S1 a S3 se pueden hacer andando o trotando (necesitan que el reloj grabe y que h
 - Reloj con la versión *release* instalada (`scripts/build.sh --release <modelo>`, `README.md`, apartado "Installing on a watch") y, para S8, la versión *debug* (`scripts/build.sh <modelo>`).
 - Polar H10 (o una banda equivalente que envíe RR y admita ANT+ y BLE a la vez; Polar indica que la H10 admite BLE y ANT+ al mismo tiempo, comprueba en tu firmware cuántas conexiones BLE acepta).
 - Teléfono con una app que guarde los RR de la banda y los exporte: Polar Sensor Logger, HRV Logger o Elite HRV. Para la referencia de ECG: Polar Sensor Logger (flujo de ECG de la H10) y Kubios HRV si lo tienes.
-- Ordenador con este repositorio y `analyzer/backend/.venv` (Python con numpy, scipy y fitdecode).
+- Ordenador con este repositorio y Python con numpy, scipy y fitdecode (`pip install numpy scipy fitdecode`).
 - Libreta o nota del móvil para la ficha de sesión (anexo A).
 
 ### Ajustes del reloj para todas las sesiones
@@ -265,7 +265,7 @@ Los dos registros tienen su propio reloj. El script estima el desfase solo, pero
 ### Ejecutar la comparación
 
 ```bash
-analyzer/backend/.venv/bin/python scripts/compare_reference.py \
+python3 scripts/compare_reference.py \
     validacion/2026-12-05-R1/run.fit validacion/2026-12-05-R1/ref_rr.csv \
     --out validacion/2026-12-05-R1/report.md \
     --json validacion/2026-12-05-R1/result.json
@@ -362,7 +362,7 @@ Una carrera **pasa** si ningún criterio evaluado da FAIL y C0, C1 y C2 se pudie
 **1. Latidos y alfa1 válidos por minuto** (detecta huecos, otra pantalla, pérdida con grabación *Inteligente*):
 
 ```bash
-analyzer/backend/.venv/bin/python - run.fit <<'EOF'
+python3 - run.fit <<'EOF'
 import sys
 sys.path.insert(0, "scripts")
 import numpy as np, compare_reference as C
@@ -380,7 +380,7 @@ EOF
 **2. Marcadores `GAP` y saltos de `timestamp`** (pausas, autopausa):
 
 ```bash
-analyzer/backend/.venv/bin/python - run.fit <<'EOF'
+python3 - run.fit <<'EOF'
 import sys, fitdecode
 prev = None
 with fitdecode.FitReader(sys.argv[1]) as r:

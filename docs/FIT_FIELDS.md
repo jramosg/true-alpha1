@@ -169,7 +169,7 @@ primera carrera, byte a byte, y `alpha1 < 0` es inequívoco al reprocesar.
 Quien reprocese una actividad debe tratar `-1.0` **y** el valor inválido
 (`None` en `fitdecode`, "sin valor" en el SDK de FIT) como "sin dato". El
 analizador ya lo hace (`app/parsers/fit_parser.py`: `alpha1 <= 0` y `None` dan
-NaN; probado en `analyzer/backend/tests/test_parser_alpha1_invalid.py`). Si
+NaN; probado en `backend/tests/test_parser_alpha1_invalid.py` del repositorio privado del analizador). Si
 esta máquina virtual no conservara los bytes `FF FF FF FF` (se comprueba al
 arrancar), el campo sigue escribiendo `-1.0`: el peor caso es el formato de
 la primera carrera.
