@@ -14,7 +14,7 @@ NEW: EDGE BIKE SET (profile cycling or e-bike; setting "Next to alpha1": Auto / 
 
 HOW IT WORKS
 • Smoothness Priors detrending (λ = 500) on the device in 10 light phases; equivalence with Kubios not verified.
-• Causal median/MAD artifact correction with a < 3% quality gate: α1 shows "--" and the reason (Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR). The power stays visible.
+• Causal median/MAD artifact correction with a quality gate under 3%: α1 shows "--" and the reason (Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR). The power stays visible.
 • Sharp HR-transition marker (~) for surges, which inflate α1 for about 2 minutes. It flags the value; it does not correct it.
 • Live trend arrow and optional vibration alerts (Off / Below VT1 / Below VT1 and VT2) after 3 stable evaluations, with hysteresis.
 • Dual-radio ANT+ and BLE RR with automatic arbitration. Not yet tested inside a data field on a real device.

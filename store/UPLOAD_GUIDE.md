@@ -3,6 +3,8 @@
 Ready-to-upload package for [Garmin Connect IQ Developer Portal](https://apps.garmin.com/en-US/developer/upload).
 
 > **Edge beta (1.1.0):** use [BETA_UPLOAD_GUIDE.md](BETA_UPLOAD_GUIDE.md) (Spanish) for the beta entry; this guide is for the public listing.
+>
+> The portal rejects the characters `<` and `>` in text fields. The texts in this folder no longer contain them (`tests/verify_project.py` checks it); if you pasted an older version of the public description with "< 3%" or "> 3 s" it was edited, so re-paste it only if you update that listing.
 
 ---
 

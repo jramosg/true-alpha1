@@ -14,7 +14,7 @@ NUEVO: JUEGO DE BICI PARA EDGE (perfil ciclismo o e-bike; ajuste "Junto a alpha1
 
 CÓMO FUNCIONA
 • Detrending Smoothness Priors (λ = 500) en el dispositivo, en 10 fases ligeras; la equivalencia con Kubios no está verificada.
-• Corrección causal de artefactos por mediana/MAD con puerta de calidad < 3%: el α1 muestra "--" y el motivo (Calentando, Corte, Sin señal, Artefactos, FC baja, RR plano). La potencia sigue visible.
+• Corrección causal de artefactos por mediana/MAD con puerta de calidad por debajo del 3%: el α1 muestra "--" y el motivo (Calentando, Corte, Sin señal, Artefactos, FC baja, RR plano). La potencia sigue visible.
 • Marcador de transición brusca de FC (~) en acelerones, que inflan el α1 unos 2 minutos. Marca el valor; no lo corrige.
 • Flecha de tendencia y alertas por vibración opcionales (Off / Bajo VT1 / Bajo VT1 y VT2) tras 3 evaluaciones estables, con histéresis.
 • RR por doble radio ANT+ y BLE con arbitraje automático. Aún no probado dentro de un campo de datos en un dispositivo real.

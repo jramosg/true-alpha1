@@ -866,6 +866,34 @@ def check_keys_not_committed():
 # --------------------------------------------------------------------------
 
 
+def check_store_texts():
+    """The portal rejects < and > and caps a field at 4000 characters; the
+    single paste file must equal what the one-field files say."""
+    import glob
+
+    texts = sorted(glob.glob(os.path.join(ROOT, "store", "*.txt"))
+                   + glob.glob(os.path.join(ROOT, "store", "beta_edge", "*.txt")))
+    bad = False
+    for f in texts:
+        t = open(f, encoding="utf-8").read()
+        rel = os.path.relpath(f, ROOT)
+        if "<" in t or ">" in t:
+            fail(f"{rel}: contains < or >, which the Connect IQ portal rejects")
+            bad = True
+        if len(t.strip()) > 4000 and not f.endswith("PASTE_IN_PORTAL.txt"):
+            fail(f"{rel}: {len(t.strip())} characters, over the 4000 limit")
+            bad = True
+    paste = os.path.join(ROOT, "store", "beta_edge", "PASTE_IN_PORTAL.txt")
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import make_portal_paste
+
+    if not os.path.exists(paste) or open(paste, encoding="utf-8").read() != make_portal_paste.build():
+        fail("store/beta_edge/PASTE_IN_PORTAL.txt is out of date: run scripts/make_portal_paste.py")
+        bad = True
+    if not bad:
+        ok(f"{len(texts)} store text files: no < or >, within 4000 characters, paste file current")
+
+
 def check_versions(version):
     if not version:
         return
@@ -912,6 +940,7 @@ def main():
     check_debug_only()
     check_keys_not_committed()
     check_versions(version)
+    check_store_texts()
     if "--build" in sys.argv:
         check_build()
     print()

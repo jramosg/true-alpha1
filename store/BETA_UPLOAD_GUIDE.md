@@ -30,18 +30,23 @@ ella no se podrán subir más versiones.
 
 ## 1. Qué cambiar en la ficha beta
 
-Marca **Beta App** y pega los textos de `store/beta_edge/` (no los de
-`store/description_*.txt`, que son los de la versión pública).
+Marca **Beta App** y pega los textos de **`store/beta_edge/PASTE_IN_PORTAL.txt`**:
+un solo archivo con el nombre, la descripción y las novedades, en EN y ES, cada
+bloque entre líneas `#####` (copia lo que hay entre dos líneas, sin ellas). No
+uses los de `store/description_*.txt`, que son los de la versión pública.
+
+El portal **no admite los caracteres `<` y `>`**. Ningún texto de `store/` los
+contiene (en vez de "< 3%" dice "por debajo del 3%") y `tests/verify_project.py`
+falla si vuelven a aparecer. Si editas un texto, regenera el archivo único con
+`python3 scripts/make_portal_paste.py`.
 
 | Campo del portal | Qué poner |
 |---|---|
 | Archivo | el `.iq` de arriba (7.5 MB, 160 dispositivos, incluidos los 16 Edge) |
 | Versión | `1.1.0` (sale del manifiesto) |
-| Nombre (EN / ES) | déjalo como está: `TrueAlpha1 — Live DFA α1 & Thresholds` / `TrueAlpha1 — DFA α1 y Umbrales en Vivo` |
-| Descripción EN | `store/beta_edge/description_en.txt` (2795 caracteres) |
-| Descripción ES | `store/beta_edge/description_es.txt` (3117 caracteres) |
-| Novedades EN | `store/beta_edge/whats_new_en.txt` |
-| Novedades ES | `store/beta_edge/whats_new_es.txt` |
+| Nombre (EN / ES) | déjalo como está (están al principio de `PASTE_IN_PORTAL.txt` por si el portal los pide) |
+| Descripción EN / ES | bloques `DESCRIPTION` de `PASTE_IN_PORTAL.txt` (2798 y 3133 caracteres; el límite es 4000) |
+| Novedades EN / ES | bloques `WHAT'S NEW` de `PASTE_IN_PORTAL.txt` |
 | Categoría, precio, idiomas | sin cambios (Health & Fitness / Running, gratis, EN + ES) |
 | Dispositivos | se calculan solos desde el `.iq`: comprueba que aparecen los Edge (530, 540, 550, 830, 840, 850, 1030 y variantes, 1040, 1050, 1060, Explore 2/3/3 Plus, MTB) |
 
