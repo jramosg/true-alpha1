@@ -25,6 +25,16 @@ module PaceMode {
     const LAP_PACE = 2;
 }
 
+// Which numbers share the field with alpha1: pace (running, hiking), or the
+// bike set (power, lap power, lap alpha1, alpha1 of the last N minutes).
+// AUTO follows the activity profile, so an Edge on a cycling profile and a
+// watch on a bike profile both show the bike set.
+module MetricsMode {
+    const AUTO = 0;
+    const RUN = 1;
+    const BIKE = 2;
+}
+
 module AlertMode {
     const OFF = 0;
     const VT1 = 1;
@@ -46,6 +56,11 @@ class SettingsData {
     // true (default) = write the FIT invalid value (0xFFFFFFFF), false = -1.0.
     public var fitInvalid as Boolean = true;
     public var alertMode as Number = AlertMode.OFF;
+    public var metricsMode as Number = MetricsMode.AUTO;
+    // Seconds averaged for the power shown (1 = instantaneous).
+    public var powerAvgS as Number = 3;
+    // Minutes of alpha1 evaluations averaged for the rolling alpha1.
+    public var alphaAvgMin as Number = 3;
 
     public function initialize() {
     }
@@ -109,6 +124,10 @@ module Settings {
         return (v < lo) ? lo : ((v > hi) ? hi : v);
     }
 
+    function clampInt(v as Number, lo as Number, hi as Number) as Number {
+        return (v < lo) ? lo : ((v > hi) ? hi : v);
+    }
+
     function load() as SettingsData {
         var s = new SettingsData();
         s.sensorMode = number("sensorMode", SensorMode.AUTO);
@@ -124,6 +143,9 @@ module Settings {
         s.writeFitRr = flag("writeFitRr", true);
         s.fitInvalid = number("fitInvalid", 1) == 1;
         s.alertMode = number("alertMode", AlertMode.OFF);
+        s.metricsMode = number("metricsMode", MetricsMode.AUTO);
+        s.powerAvgS = clampInt(number("powerAvgS", 3), 1, Limits.POWER_BUF);
+        s.alphaAvgMin = clampInt(number("alphaAvgMin", 3), 1, 10);
         return s;
     }
 

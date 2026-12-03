@@ -1,12 +1,12 @@
 <?xml version="1.0"?>
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-    <iq:application id="c8b8a0ad-347c-4cb0-8b65-25784a80362d"
+    <iq:application id="14b10cb1-e3df-4541-b428-ea0ec54d87ff"
                     type="datafield"
                     name="@Strings.AppName"
                     entry="Alpha1App"
                     launcherIcon="@Drawables.LauncherIcon"
                     minApiLevel="3.2.0"
-                    version="1.0.0">
+                    version="1.1.0">
         <iq:products>
             <!-- BEGIN GENERATED PRODUCTS (scripts/gen_products.py) -->
             <iq:product id="approachs50"/>
@@ -23,6 +23,22 @@
             <iq:product id="descentmk2s"/>
             <iq:product id="descentmk343mm"/>
             <iq:product id="descentmk351mm"/>
+            <iq:product id="edge1030"/>
+            <iq:product id="edge1030bontrager"/>
+            <iq:product id="edge1030plus"/>
+            <iq:product id="edge1040"/>
+            <iq:product id="edge1050"/>
+            <iq:product id="edge1060"/>
+            <iq:product id="edge530"/>
+            <iq:product id="edge540"/>
+            <iq:product id="edge550"/>
+            <iq:product id="edge830"/>
+            <iq:product id="edge840"/>
+            <iq:product id="edge850"/>
+            <iq:product id="edgeexplore2"/>
+            <iq:product id="edgeexplore3"/>
+            <iq:product id="edgeexplore3plus"/>
+            <iq:product id="edgemtb"/>
             <iq:product id="enduro3"/>
             <iq:product id="enduro4"/>
             <iq:product id="epix2"/>

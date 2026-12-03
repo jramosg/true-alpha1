@@ -13,6 +13,14 @@ import Toybox.WatchUi;
 //   L  large      : M plus artifact %, strap battery and a 10 min sparkline
 //                   of alpha1 with the VT1 / VT2 reference lines
 //
+// With the bike set on (FieldState.bike, an Edge or any bike profile) heart
+// rate and pace give way to up to six cells (FieldState.cells): power, lap
+// power, heart rate, lap alpha1, alpha1 of the last N minutes, artifacts.
+// Cells are filled row by row, two per row (one per row in a narrow slot), as
+// many rows as the height allows, so a small slot keeps the most useful ones.
+// The large size shows alpha1 and the power as two big numbers and the other
+// five cells below them.
+//
 // Colour is never the only cue: the zone is also printed (AER / TRN / ANA,
 // followed by ~ when a sharp heart-rate change inside the window may have
 // inflated the value) and an invalid alpha1 is "--" with the reason.
@@ -325,8 +333,95 @@ module Layouts {
     }
 
     function drawS(dc as Graphics.Dc, st as FieldState, g as Geom,
-                   light as Boolean) as Void {
-        putAlphaBlock(dc, st, g, light, g.top, g.bottom - g.top);
+                   fg as Number, light as Boolean) as Void {
+        var t = g.top;
+        var h = g.bottom - g.top;
+        if (st.bike && dc.getWidth() >= h * 7 / 4) {
+            // A wide, short slot (a bike computer's 3-4 field row): alpha1
+            // and the power side by side.
+            g.band(t, t + h);
+            var uw = g.r - g.l;
+            var aw = uw * 58 / 100;
+            putAlphaBox(dc, st, light, g.l + aw / 2, t, aw, h);
+            putValue(dc, fg, light, g.l + aw + (uw - aw) / 2, t, uw - aw, h,
+                     st.wText, st.sWatt);
+            return;
+        }
+        putAlphaBlock(dc, st, g, light, t, h);
+    }
+
+    // The colour of bike cell i: the two alpha1 cells follow the zone.
+    function cellInk(st as FieldState, i as Number, fg as Number,
+                     light as Boolean) as Number {
+        var a = (i == 3) ? st.lapAlpha1 : ((i == 4) ? st.alphaAvg : 0.0f);
+        if (i == 3 || i == 4) {
+            return (a >= 0.0f) ? colorFor(a, st, light) : grey(light);
+        }
+        return fg;
+    }
+
+    // Rows of bike cells that fit in a height (at least one, at most max).
+    function bikeRows(dc as Graphics.Dc, h as Number, max as Number)
+            as Number {
+        var n = h / (dc.getFontHeight(Graphics.FONT_XTINY) * 11 / 10);
+        return (n < 1) ? 1 : ((n > max) ? max : n);
+    }
+
+    // Two columns need the longest cell to fit in half the width; a narrower
+    // slot gets one column.
+    function bikeCols(dc as Graphics.Dc, w as Number) as Number {
+        var need = dc.getTextWidthInPixels("Lap 231 W", Graphics.FONT_XTINY);
+        return (need * 100 <= (w / 2) * 96) ? 2 : 1;
+    }
+
+    // The bike cells in rows t..t+h of the x range [x, x+w] (x < 0: the
+    // visible width of each row, so a round bezel never clips a cell).
+    function putBikeGrid(dc as Graphics.Dc, st as FieldState, g as Geom,
+                         fg as Number, light as Boolean, x as Number,
+                         w as Number, t as Number, h as Number) as Void {
+        var rows = bikeRows(dc, h, 3);
+        var rh = h / rows;
+        for (var r = 0; r < rows; r += 1) {
+            var left = x;
+            var width = w;
+            if (x < 0) {
+                g.band(t + r * rh, t + (r + 1) * rh);
+                left = g.l;
+                width = g.r - g.l;
+            }
+            var cols = bikeCols(dc, width);
+            for (var c = 0; c < cols; c += 1) {
+                var i = st.gridFirst + r * cols + c;
+                var s = (i < st.cells.size()) ? st.cells[i] : "";
+                if (s.length() > 0) {
+                    var f = fit(dc, s, SMALL_FONTS, width / cols * 96 / 100,
+                                rh);
+                    dc.setColor(cellInk(st, i, fg, light),
+                                Graphics.COLOR_TRANSPARENT);
+                    put(dc, left + width * (2 * c + 1) / (2 * cols),
+                        t + r * rh + rh / 2, f, s);
+                }
+            }
+        }
+    }
+
+    // Bike M: alpha1 beside the cells in a wide slot, above them in a tall one.
+    function drawBikeM(dc as Graphics.Dc, st as FieldState, g as Geom,
+                       fg as Number, light as Boolean, w as Number) as Void {
+        var t = g.top;
+        var h = g.bottom - g.top;
+        g.band(t, t + h);
+        if (w >= h * 3 / 2) {
+            var l = g.l;
+            var uw = g.r - g.l;
+            var aw = uw * 34 / 100;
+            putAlphaBox(dc, st, light, l + aw / 2, t, aw, h);
+            putBikeGrid(dc, st, g, fg, light, l + aw, uw - aw, t, h);
+        } else {
+            var th = h * 40 / 100;
+            putAlphaBlock(dc, st, g, light, t, th);
+            putBikeGrid(dc, st, g, fg, light, -1, 0, t + th, h - th);
+        }
     }
 
     // Wide M needs three columns (alpha1 46 %, HR and pace 27 % each), and a
@@ -362,7 +457,7 @@ module Layouts {
             putValue(dc, fg, light, g.l + bw + bw / 2, t + th, bw, h - th,
                      st.paceText, st.paceUnit);
         } else {
-            drawS(dc, st, g, light);
+            drawS(dc, st, g, fg, light);
         }
     }
 
@@ -451,9 +546,20 @@ module Layouts {
         }
         var tall = h >= tr * 13 / 2;
         var rows = tall ? 2 : 1;
+        if (st.bike) {
+            rows = tall ? 3 : 2;
+        }
         var ah = (h - rows * tr) * 52 / 100;
         var top = g.top;
-        if (st.valid) {
+        if (st.bike) {
+            // alpha1 and the power side by side, both large: on a bike the
+            // power is the number you steer by.
+            g.band(top, top + ah);
+            var half = (g.r - g.l) / 2;
+            putAlphaBox(dc, st, light, g.l + half / 2, top, half, ah);
+            putValue(dc, fg, light, g.l + half + half / 2, top, half, ah,
+                     st.wText, st.wCaption);
+        } else if (st.valid) {
             // Value in the middle, zone marker to its right when it fits.
             g.band(top, top + ah);
             var w = g.r - g.l;
@@ -469,7 +575,11 @@ module Layouts {
             putAlphaBlock(dc, st, g, light, top, ah);
         }
         var y = top + ah;
-        if (tall) {
+        if (st.bike) {
+            st.gridFirst = 1;
+            putBikeGrid(dc, st, g, fg, light, -1, 0, y, rows * tr);
+            st.gridFirst = 0;
+        } else if (tall) {
             putRow(dc, g, fg, y, tr,
                    [st.hrText + " " + st.sUnitBpm,
                     st.paceText + " " + st.paceUnit]);
@@ -497,9 +607,13 @@ module Layouts {
         if (tier == TIER_L) {
             drawL(dc, st, g, fg, light);
         } else if (tier == TIER_M) {
-            drawM(dc, st, g, fg, light, w);
+            if (st.bike) {
+                drawBikeM(dc, st, g, fg, light, w);
+            } else {
+                drawM(dc, st, g, fg, light, w);
+            }
         } else {
-            drawS(dc, st, g, light);
+            drawS(dc, st, g, fg, light);
         }
     }
 }

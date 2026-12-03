@@ -97,7 +97,9 @@ def check_manifest():
         return None
     a = app.attrib
     expect = {
-        "id": "c8b8a0ad-347c-4cb0-8b65-25784a80362d",
+        # beta/edge-bike: the id of the earlier BETA app in the portal. The
+        # public listing (main) uses c8b8a0ad-347c-4cb0-8b65-25784a80362d.
+        "id": "14b10cb1-e3df-4541-b428-ea0ec54d87ff",
         "type": "datafield",
         "entry": "Alpha1App",
         "name": "@Strings.AppName",
@@ -145,7 +147,7 @@ def check_manifest():
         else:
             ok("gen_products.py --check: " + gen.stdout.strip())
     for p in products:
-        if p.startswith(("edge", "gpsmap", "oregon", "montana", "rino", "etrex")):
+        if p.startswith(("gpsmap", "oregon", "montana", "rino", "etrex")):
             fail(f"manifest.xml: out-of-scope product {p}")
     return a["version"]
 
@@ -226,7 +228,7 @@ def png_size(path):
 
 def check_icons_and_images():
     for rel, want in [("resources/drawables/launcher_icon.png", 40)] + [
-        (f"resources-icon{n}/drawables/launcher_icon.png", n) for n in (38, 54, 56, 60, 61, 65, 70)
+        (f"resources-icon{n}/drawables/launcher_icon.png", n) for n in (35, 36, 38, 39, 54, 56, 60, 61, 62, 65, 68, 70)
     ]:
         if not exists(rel):
             fail(f"missing icon {rel}")

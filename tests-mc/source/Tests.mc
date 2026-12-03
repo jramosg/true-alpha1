@@ -1396,3 +1396,89 @@ function t_fit_rr_ticks_stage(logger as Test.Logger) as Boolean {
     t.num("gap", fit.stagedTicks(1), 0);
     return t.report("fit_rr_ticks_stage", logger);
 }
+
+// BikeMetrics: the power averages, the lap power and the rolling alpha1.
+(:test)
+function t_bike_power(logger as Test.Logger) as Boolean {
+    var t = new Tally();
+    var b = new BikeMetrics();
+    t.near("no sample yet", b.power(3), -1.0f, 0.001f);
+    t.num("no meter", b.hasPower() ? 1 : 0, 0);
+    b.pushPower(100);
+    b.pushPower(200);
+    t.near("fewer samples than n", b.power(3), 150.0f, 0.001f);
+    b.pushPower(300);
+    t.near("3 s", b.power(3), 200.0f, 0.001f);
+    t.near("1 s is the latest", b.power(1), 300.0f, 0.001f);
+    b.pushPower(0);
+    t.near("coasting counts: (200+300+0)/3", b.power(3), 500.0f / 3.0f,
+           0.001f);
+    // A dropout (null) is skipped but still uses up one of the n seconds.
+    b.pushPower(null);
+    t.near("dropout inside 3 s: (300+0)/2", b.power(3), 150.0f, 0.001f);
+    t.num("dropout now", b.hasPower() ? 1 : 0, 0);
+    t.near("n = 0 behaves as 1", b.power(0), -1.0f, 0.001f);
+    // The ring holds POWER_BUF seconds: 40 pushes, the 30 s mean is the last
+    // 30 values.
+    var c = new BikeMetrics();
+    for (var i = 1; i <= 40; i += 1) {
+        c.pushPower(i);
+    }
+    // The last 30 pushes are 11..40: mean 25.5.
+    t.near("30 s ring", c.power(30), 25.5f, 0.001f);
+    t.near("n above the ring is capped", c.power(99), 25.5f, 0.001f);
+    t.near("3 s of the ring", c.power(3), 39.0f, 0.001f);
+    return t.report("bike_power", logger);
+}
+
+(:test)
+function t_bike_lap_power(logger as Test.Logger) as Boolean {
+    var t = new Tally();
+    var b = new BikeMetrics();
+    t.near("before the first sample", b.lapPower(), -1.0f, 0.001f);
+    b.lapAddPower(200);
+    b.lapAddPower(0);
+    b.lapAddPower(null);
+    b.lapAddPower(400);
+    t.near("zeros count, nulls do not", b.lapPower(), 200.0f, 0.001f);
+    t.num("seconds", b.lapPowerSeconds(), 3);
+    b.lapReset();
+    t.near("lap reset", b.lapPower(), -1.0f, 0.001f);
+    b.lapAddPower(250);
+    b.reset();
+    t.near("activity reset", b.lapPower(), -1.0f, 0.001f);
+    return t.report("bike_lap_power", logger);
+}
+
+(:test)
+function t_bike_alpha_window(logger as Test.Logger) as Boolean {
+    var t = new Tally();
+    var b = new BikeMetrics();
+    t.near("empty", b.alphaAvg(100, 180), -1.0f, 0.001f);
+    b.pushAlpha(10, 1.00f);
+    b.pushAlpha(20, 0.90f);
+    t.near("two evaluations are not a mean", b.alphaAvg(30, 180), -1.0f,
+           0.001f);
+    b.pushAlpha(30, 0.80f);
+    t.near("three", b.alphaAvg(30, 180), 0.90f, 0.0001f);
+    // Window edge: an evaluation exactly windowSec old is out.
+    t.near("10 s evaluation leaves a 170 s window at t = 180",
+           b.alphaAvg(180, 170), -1.0f, 0.001f);
+    b.pushAlpha(190, 0.70f);
+    b.pushAlpha(200, 0.60f);
+    b.pushAlpha(210, 0.50f);
+    t.near("only the last 3 within 30 s... 25 s window at t = 210",
+           b.alphaAvg(210, 25), 0.60f, 0.0001f);
+    t.near("120 s window at t = 210", b.alphaAvg(210, 120), 0.60f, 0.0001f);
+    // Overflow: more than ALPHA_WIN_CAP keeps the newest.
+    var c = new BikeMetrics();
+    for (var i = 0; i < Limits.ALPHA_WIN_CAP + 10; i += 1) {
+        c.pushAlpha(i * 10, (i < 10) ? 5.0f : 1.0f);
+    }
+    var now = (Limits.ALPHA_WIN_CAP + 9) * 10;
+    t.near("old evaluations overwritten", c.alphaAvg(now, 10000), 1.0f,
+           0.0001f);
+    c.reset();
+    t.near("reset", c.alphaAvg(now, 10000), -1.0f, 0.001f);
+    return t.report("bike_alpha_window", logger);
+}
