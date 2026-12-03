@@ -1,0 +1,6 @@
+Versión 1.1.0 — Beta: ciclocomputadores Edge
+
+• 16 modelos Edge añadidos (530, 540, 550, 830, 840, 850, 1030, 1030 Plus, 1030 Bontrager, 1040, 1050, 1060, Explore 2, Explore 3, Explore 3 Plus, MTB).
+• Juego de bici en el perfil de ciclismo / e-bike: potencia (1–30 s, 3 s por defecto), potencia de vuelta, FC, α1 de vuelta y α1 promedio de los últimos 1–10 min (3 por defecto).
+• Ajustes nuevos: Junto a alpha1 (Auto / Ritmo o velocidad / Bici), Promedio de potencia, Alpha1 móvil (últimos minutos).
+• Aún no probado en un Edge físico ni con medidor de potencia. Se buscan testers: envía el modelo de Edge, el firmware y el FIT de una salida.

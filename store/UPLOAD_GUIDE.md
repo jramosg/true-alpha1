@@ -2,6 +2,8 @@
 
 Ready-to-upload package for [Garmin Connect IQ Developer Portal](https://apps.garmin.com/en-US/developer/upload).
 
+> **Edge beta (1.1.0):** use [BETA_UPLOAD_GUIDE.md](BETA_UPLOAD_GUIDE.md) (Spanish) for the beta entry; this guide is for the public listing.
+
 ---
 
 ## Step 1 — App Package (`.iq`)
@@ -51,6 +53,28 @@ Every image is opaque `RGB` (no alpha channel) and sized strictly below Garmin's
 | **Screen Image 3** (Artifact Gate & `~`) | [store/screen_3_honest_quality_gate.jpg](file:///Users/jon/sandbox/apps/true-alpha1/store/screen_3_honest_quality_gate.jpg) | `720 × 720 px` (JPG) | `150 KB` |
 | **Screen Image 4** (3 Adaptive Layouts) | [store/screen_4_adaptive_layouts.jpg](file:///Users/jon/sandbox/apps/true-alpha1/store/screen_4_adaptive_layouts.jpg) | `720 × 720 px` (JPG) | `150 KB` |
 | **Screen Image 5** (FIT Audit & Dual Radio) | [store/screen_5_fit_audit_dual_radio.jpg](file:///Users/jon/sandbox/apps/true-alpha1/store/screen_5_fit_audit_dual_radio.jpg) | `720 × 720 px` (JPG) | `150 KB` |
+
+### Edge beta listing texts
+
+For the separate beta entry (version 1.1.0) paste `store/beta_edge/description_en.txt`, `description_es.txt`, `whats_new_en.txt` and `whats_new_es.txt` instead of the public ones; they are under the 4,000-character limit and keep the beta / not-validated wording. The public 1.0.0 listing stays untouched.
+
+### Edge (bike) screen images — only for the Edge beta release
+
+Real Connect IQ simulator captures of the Edge 540 (replayed test data, not a ride), composed to 720 × 720 JPG by `scripts/render_edge_store_assets.py` from the raw captures in `store/edge/`. They show the bike set (power, lap power, lap α1, α1 over the last 3 min). Upload them as Screen Images 6 to 9 only together with the build that contains the bike set; the footnote on each image says it is a simulator capture. They are not real-device photos: replace them with captures from a real Edge once one has been tested.
+
+| Portal Slot | File | Dimensions | Garmin Limit |
+|---|---|---|---|
+| **Screen Image 6** (Edge, aerobic) | `store/screen_6_edge_bike_aerobic.jpg` | `720 × 720 px` (JPG) | `150 KB` |
+| **Screen Image 7** (Edge, ANA zone) | `store/screen_7_edge_bike_threshold.jpg` | `720 × 720 px` (JPG) | `150 KB` |
+| **Screen Image 8** (Edge, artifact gate) | `store/screen_8_edge_bike_quality_gate.jpg` | `720 × 720 px` (JPG) | `150 KB` |
+| **Screen Image 9** (Edge, two fields) | `store/screen_9_edge_bike_two_fields.jpg` | `720 × 720 px` (JPG) | `150 KB` |
+
+To redo the raw captures (needs an unlocked desktop):
+```bash
+RAW_OUT=store/edge LAYOUT="1 Field" scripts/screenshots.sh edge540 rect bike bike-ana bike-artifacts
+RAW_OUT=store/edge LAYOUT="2 Fields" scripts/screenshots.sh edge540 rect bike
+python3 scripts/render_edge_store_assets.py
+```
 
 To regenerate all visual assets cleanly at any time:
 ```bash
