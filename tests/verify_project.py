@@ -124,16 +124,26 @@ def check_manifest():
         fail("manifest.xml: entry class Alpha1App not found")
     ok(f"manifest: datafield, {len(products)} products, permissions {perms}")
 
-    # Products must match the generator (and so the SDK device files).
-    gen = subprocess.run(
-        [sys.executable, os.path.join(ROOT, "scripts/gen_products.py"), "--check"],
-        capture_output=True,
-        text=True,
+    # Products must match the generator (and so the SDK device files). The
+    # device files come with the Connect IQ SDK, which CI does not have.
+    devices = os.path.expanduser(
+        os.environ.get(
+            "CONNECTIQ_DEVICES",
+            "~/Library/Application Support/Garmin/ConnectIQ/Devices",
+        )
     )
-    if gen.returncode != 0:
-        fail("gen_products.py --check: " + (gen.stdout + gen.stderr).strip())
+    if not os.path.isdir(devices):
+        ok("gen_products.py --check: skipped (Connect IQ SDK devices not found)")
     else:
-        ok("gen_products.py --check: " + gen.stdout.strip())
+        gen = subprocess.run(
+            [sys.executable, os.path.join(ROOT, "scripts/gen_products.py"), "--check"],
+            capture_output=True,
+            text=True,
+        )
+        if gen.returncode != 0:
+            fail("gen_products.py --check: " + (gen.stdout + gen.stderr).strip())
+        else:
+            ok("gen_products.py --check: " + gen.stdout.strip())
     for p in products:
         if p.startswith(("edge", "gpsmap", "oregon", "montana", "rino", "etrex")):
             fail(f"manifest.xml: out-of-scope product {p}")
