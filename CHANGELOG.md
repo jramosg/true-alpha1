@@ -3,6 +3,32 @@
 TrueAlpha1 is available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66). The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0] - 2026-12-03
+
+Beta, Edge bike computers. Not on the public listing (1.0.0 stays as it is).
+Builds for 160 devices and passes the simulator unit tests; **not run on an
+Edge or with a power meter yet** (see docs/REAL_WORLD_VALIDATION.md,
+experiment h).
+
+### Added
+- 16 Edge bike computers as targets (530, 540, 550, 830, 840, 850, 1030,
+  1030 Plus, 1030 Bontrager, 1040, 1050, 1060, Explore 2, Explore 3, Explore 3
+  Plus, MTB), with launcher icons for their sizes.
+- Bike set, shown when the activity profile is cycling or e-bike (setting
+  *Next to alpha1*: Auto / Pace or speed / Bike): power averaged over 1, 3, 5,
+  10 or 30 s, lap power, heart rate, lap alpha1 and alpha1 averaged over the
+  last 1 to 10 minutes, as cells filled by priority and by the room the slot
+  has (`BikeMetrics`, `Layouts.drawBikeM`, `Layouts.putBikeGrid`; wide short
+  slots show alpha1 beside the power).
+- Unit tests for `BikeMetrics` (power ring and dropouts, lap power, rolling
+  alpha1 window and overflow).
+- Debug replay produces a synthetic power so the bike set has numbers in the
+  simulator.
+
+### Changed
+- *Heart rate source* says "Device (watch or bike computer)".
+- `scripts/gen_products.py` no longer excludes Edge devices.
+
 ## [1.0.0] - 2026-12-03
 
 First public version. The data field works end to end in the

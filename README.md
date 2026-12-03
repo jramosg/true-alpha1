@@ -9,7 +9,7 @@ window) from a chest strap, next to heart rate and pace, and writes both raw RR
 intervals (with per-beat artifact verdicts) and live alpha1 values to the FIT
 file for offline analysis.
 
-**Version 1.0.0, available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66).** Tested end to end in the Connect IQ 9.3.0
+**Version 1.0.0, available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66); 1.1.0 is a beta that adds Edge bike computers (see [docs/EDGE_BIKE.md](docs/EDGE_BIKE.md)), not run on an Edge yet.** Tested end to end in the Connect IQ 9.3.0
 simulator with the full validated DFA alpha1 pipeline (`source/Alpha1Engine.mc`
 ported from `research/dfa/SPEC.md`), bit-exact with the reference `float32`
 port across the 28 research test vectors (the short signal gap included) and a
@@ -29,6 +29,30 @@ files):
 | Small | alpha1, large, coloured, with the zone marker + trend arrow, or the reason it is not valid |
 | Medium | alpha1 + heart rate + pace (or speed, or lap average pace) |
 | Large | medium + artifact %, live lap alpha1 (or strap battery on connect / ≤ 20 %) and a 10-minute sparkline of alpha1 with the VT1 / VT2 lines |
+
+### On a bike (Edge, or a watch on a bike profile)
+
+With the *Next to alpha1* setting on `Auto` (the default), the field looks at
+the activity profile: a cycling or e-bike profile shows the **bike set**
+instead of pace. `Pace / speed` and `Bike` force one or the other.
+
+| Cell | What it is |
+|------|------------|
+| `245 W` | power averaged over the last 1, 3 (default), 5, 10 or 30 s (setting) |
+| `Lap 231 W` | mean power of the current lap, zeros (coasting) included |
+| `152 bpm` | heart rate (strap, falling back to the device) |
+| `Lap A1 0.84` | alpha1 of the lap, first 120 s of each lap discarded |
+| `A1 3m 0.78` | alpha1 averaged over the last N minutes (setting, 1 to 10, default 3) |
+| `Art 1%` | artifacts in the window (or strap battery on connect / ≤ 20 %) |
+
+Cells are filled in that order, two per row (one per row in a narrow slot),
+as many rows as the slot is tall, so a small slot keeps the most useful ones.
+The alpha1 cells are coloured by zone. The rolling alpha1 averages the valid,
+non-transitional evaluations (one every 10 s) of the window; each evaluation
+already looks back 120 s, so this is a smoother pacing aid, not a more
+accurate alpha1. It shows `--` until three evaluations are in the window.
+Power comes from the head unit (`Activity.Info.currentPower`); without a
+power meter the power cells show `--`. See [docs/EDGE_BIKE.md](docs/EDGE_BIKE.md).
 
 Colour: alpha1 at or above VT1 (0.75) green, between VT2 (0.50) and VT1 amber,
 below VT2 red, grey `--` when not valid. Colour is never the only cue: the zone
@@ -108,10 +132,20 @@ an RR interval first and stopping the other), `ANT+ only`, or `BLE only`.
    your phone.
 
 Settings (Garmin Connect app / Connect IQ): sensor mode, ANT+ strap, BLE strap,
-VT1 and VT2 thresholds, pace / speed / lap average pace, heart-rate source
-(strap falling back to watch, or watch), haptic zone alerts, whether to write
-raw RR to the FIT, and the FIT value for "no alpha1" (the FIT invalid value by
-default, or `-1.0` for audit). English and Spanish.
+VT1 and VT2 thresholds, what is shown next to alpha1 (auto, pace / speed, or
+the bike set), power averaging (1 to 30 s), the minutes of the rolling alpha1,
+pace / speed / lap average pace, heart-rate source (strap falling back to the
+device, or the device), haptic zone alerts, whether to write raw RR to the
+FIT, and the FIT value for "no alpha1" (the FIT invalid value by default, or
+`-1.0` for audit). English and Spanish.
+
+### Installing on an Edge
+
+Same `.prg` route as for a watch, with an Edge product (`scripts/build.sh
+--release edge840`, then copy it to `GARMIN/Apps/` over USB). Add the field in
+the Edge's data screens of a cycling profile (*Activity Profiles > <profile> >
+Data Screens > Connect IQ > TrueAlpha1*). **Edge support is a beta: it builds
+and runs in the simulator but has not been run on a bike computer.**
 
 ## FIT file
 
@@ -156,11 +190,14 @@ Two things the raw RR (`rr_ticks[6]`, `rr_flag[6]`) depends on:
 
 ## Devices
 
-93 watches: every product in the SDK whose device file gives a data field at
-least 128 KB of heap (`scripts/gen_products.py` generates the list in
+93 watches and 16 Edge bike computers (Edge 530, 540, 550, 830, 840, 850,
+1030, 1030 Plus, 1030 Bontrager, 1040, 1050, 1060, Explore 2, Explore 3,
+Explore 3 Plus, MTB): every product in the SDK whose device file gives a data
+field at least 128 KB of heap (`scripts/gen_products.py` generates the list in
 `manifest.xml` from the SDK device files). Devices with less (for example
-fenix 6 and Forerunner 245, 32 KB) cannot run it. Edge bike computers and
-handheld GPS units are out of scope in v1.0.0.
+fenix 6, Forerunner 245, Edge 130 and Edge 520, 32 KB) cannot run it, and
+neither can the API 3.1 and older Edges (520 Plus, 820, Explore, 1000).
+Handheld GPS units are out of scope. The Edge targets are a beta (see above).
 
 ## Limitations & documentation
 
@@ -188,8 +225,9 @@ handheld GPS units are out of scope in v1.0.0.
 
 Verified (Connect IQ SDK & simulator 9.3.0; offline Python checks):
 
-* All 56 Monkey C unit tests (`scripts/run_tests.sh`) pass on `fenix7pro`,
-  `fr955`, `fenix6pro`, and `fenix8solar47mm`: all 28 SPEC vectors (the short
+* All 59 Monkey C unit tests (`scripts/run_tests.sh`) pass on `fenix7pro`
+  and `edge840` (the 56 before the bike set also passed on `fr955`,
+  `fenix6pro` and `fenix8solar47mm`; the three bike tests were not run there): all 28 SPEC vectors (the short
   signal gap of SPEC 4.6.1 included) and a 10-minute stream bit-exact against
   `research/dfa/dfa_f32.py`, `Math.ln` accuracy, gap semantics (a short gap
   keeps the window, a long one restarts it, an evaluation in progress
