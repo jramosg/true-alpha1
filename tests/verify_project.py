@@ -868,8 +868,8 @@ def check_versions(version):
     if not version:
         return
     cl = read("CHANGELOG.md") if exists("CHANGELOG.md") else ""
-    if f"## [{version}] - unreleased" not in cl:
-        fail(f"CHANGELOG.md lacks '## [{version}] - unreleased'")
+    if not re.search(rf"## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}", cl):
+        fail(f"CHANGELOG.md lacks a dated '## [{version}] - YYYY-MM-DD'")
     rd = read("README.md") if exists("README.md") else ""
     if f"{version}" not in rd:
         fail(f"README.md does not mention version {version}")

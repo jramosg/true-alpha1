@@ -1,5 +1,6 @@
 # TrueAlpha1
 
+[![Connect IQ Store](https://img.shields.io/badge/Connect%20IQ-TrueAlpha1-007CC3?logo=garmin&logoColor=white)](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
 
 A Garmin Connect IQ **data field** for running that shows live **DFA alpha1**
@@ -8,7 +9,7 @@ window) from a chest strap, next to heart rate and pace, and writes both raw RR
 intervals (with per-beat artifact verdicts) and live alpha1 values to the FIT
 file for offline analysis.
 
-**Version 0.1.0, personal beta.** Tested end to end in the Connect IQ 9.3.0
+**Version 0.1.0, available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66).** Tested end to end in the Connect IQ 9.3.0
 simulator with the full validated DFA alpha1 pipeline (`source/Alpha1Engine.mc`
 ported from `research/dfa/SPEC.md`), bit-exact with the reference `float32`
 port across the 28 research test vectors (the short signal gap included) and a
