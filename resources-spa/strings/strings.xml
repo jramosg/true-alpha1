@@ -30,6 +30,10 @@
         <string id="UnitPaceMi">/mi</string>
         <string id="UnitKmh">km/h</string>
         <string id="UnitMph">mph</string>
+        <string id="UnitWatt">W</string>
+        <string id="UnitRpm">rpm</string>
+        <string id="LabelAlpha1Short">A1</string>
+        <string id="LabelSpeedShort">VEL</string>
 
         <!-- FIT developer fields -->
         <string id="FitAlpha1Label">DFA alfa1</string>
@@ -64,9 +68,9 @@
         <string id="SetShowSpeed">Velocidad</string>
         <string id="SetShowLapPace">Ritmo medio vuelta</string>
         <string id="SetHrSource">Fuente de frecuencia cardíaca</string>
-        <string id="SetHrStrap">Banda (reloj si no hay banda)</string>
-        <string id="SetHrWatch">Reloj</string>
-        <string id="SetAlertMode">Alertas de zona (vibración)</string>
+        <string id="SetHrStrap">Banda (dispositivo si no hay banda)</string>
+        <string id="SetHrWatch">Dispositivo (reloj o ciclocomputador)</string>
+        <string id="SetAlertMode">Alertas de zona (vibración / tono)</string>
         <string id="SetAlertOff">Desactivadas</string>
         <string id="SetAlertVt1">Bajo VT1</string>
         <string id="SetAlertVt1Vt2">Bajo VT1 y VT2</string>
@@ -74,5 +78,18 @@
         <string id="SetFitInvalid">Valor en el FIT sin alfa1</string>
         <string id="SetFitInvalidAudit">Auditoría: -1.0</string>
         <string id="SetFitInvalidCompat">Compatible: valor inválido de FIT (recomendado)</string>
+
+        <!-- Ajustes: conjunto de bici (Edge, o un perfil de bici en un reloj) -->
+        <string id="SetMetricsMode">Junto a alpha1</string>
+        <string id="SetMetricsAuto">Auto (según el perfil de actividad)</string>
+        <string id="SetMetricsRun">Ritmo / velocidad</string>
+        <string id="SetMetricsBike">Bici: potencia, potencia de vuelta, alpha1 de vuelta</string>
+        <string id="SetPowerAvg">Promedio de potencia</string>
+        <string id="SetSec1">Ninguno (instantánea)</string>
+        <string id="SetSec3">3 s</string>
+        <string id="SetSec5">5 s</string>
+        <string id="SetSec10">10 s</string>
+        <string id="SetSec30">30 s</string>
+        <string id="SetAlphaAvgMin">Alpha1 móvil: últimos minutos (1 a 10)</string>
     </strings>
 </resources>

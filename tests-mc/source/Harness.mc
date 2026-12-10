@@ -143,6 +143,17 @@ class Tally {
         }
     }
 
+    // Float within tol of want (for averages, where the exact bits are not
+    // the point).
+    public function near(name as String, got as Float, want as Float,
+                         tol as Float) as Void {
+        checks += 1;
+        var d = got - want;
+        if (d > tol || d < -tol) {
+            bad(name + ": got " + got + ", want " + want);
+        }
+    }
+
     public function flt(name as String, got as Float, wantHex as String)
             as Void {
         checks += 1;

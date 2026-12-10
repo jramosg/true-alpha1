@@ -11,5 +11,8 @@
         <property id="writeFitRr" type="boolean">true</property>
         <property id="fitInvalid" type="number">1</property>
         <property id="alertMode" type="number">0</property>
+        <property id="metricsMode" type="number">0</property>
+        <property id="powerAvgS" type="number">3</property>
+        <property id="alphaAvgMin" type="number">3</property>
     </properties>
 </resources>

@@ -30,6 +30,10 @@
         <string id="UnitPaceMi">/mi</string>
         <string id="UnitKmh">km/h</string>
         <string id="UnitMph">mph</string>
+        <string id="UnitWatt">W</string>
+        <string id="UnitRpm">rpm</string>
+        <string id="LabelAlpha1Short">A1</string>
+        <string id="LabelSpeedShort">SPD</string>
 
         <!-- FIT developer fields -->
         <string id="FitAlpha1Label">DFA alpha1</string>
@@ -64,9 +68,9 @@
         <string id="SetShowSpeed">Speed</string>
         <string id="SetShowLapPace">Lap avg pace</string>
         <string id="SetHrSource">Heart rate source</string>
-        <string id="SetHrStrap">Strap (watch if no strap)</string>
-        <string id="SetHrWatch">Watch</string>
-        <string id="SetAlertMode">Zone alerts (vibration)</string>
+        <string id="SetHrStrap">Strap (device if no strap)</string>
+        <string id="SetHrWatch">Device (watch or bike computer)</string>
+        <string id="SetAlertMode">Zone alerts (vibe / tone)</string>
         <string id="SetAlertOff">Off</string>
         <string id="SetAlertVt1">Below VT1</string>
         <string id="SetAlertVt1Vt2">Below VT1 and VT2</string>
@@ -74,5 +78,18 @@
         <string id="SetFitInvalid">FIT value when no alpha1</string>
         <string id="SetFitInvalidAudit">Audit: -1.0</string>
         <string id="SetFitInvalidCompat">Compatible: FIT invalid value (recommended)</string>
+
+        <!-- Settings: bike set (Edge, or a bike profile on a watch) -->
+        <string id="SetMetricsMode">Next to alpha1</string>
+        <string id="SetMetricsAuto">Auto (from the activity profile)</string>
+        <string id="SetMetricsRun">Pace / speed</string>
+        <string id="SetMetricsBike">Bike: power, lap power, lap alpha1</string>
+        <string id="SetPowerAvg">Power averaging</string>
+        <string id="SetSec1">None (instant)</string>
+        <string id="SetSec3">3 s</string>
+        <string id="SetSec5">5 s</string>
+        <string id="SetSec10">10 s</string>
+        <string id="SetSec30">30 s</string>
+        <string id="SetAlphaAvgMin">Rolling alpha1: last minutes (1 to 10)</string>
     </strings>
 </resources>

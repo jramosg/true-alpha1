@@ -1,0 +1,6 @@
+Versión 1.1.0 — Beta: ciclocomputadores Edge
+
+• 16 modelos Edge añadidos (530, 540, 550, 830, 840, 850, 1030, 1030 Plus, 1030 Bontrager, 1040, 1050, 1060, Explore 2, Explore 3, Explore 3 Plus, MTB).
+• Panel de bici rediseñado para Edge: cuadrícula central 2×2 con tarjetas grandes (Vta W, FC, Vta A1 con cuenta atrás de 120 s, A1 móvil), pie con Art % y cadencia/batería, gráfica dinámica hasta 1.85, modo sin potenciómetro y alertas sonoras en Edge.
+• Ajustes nuevos: Junto a alpha1 (Auto / Ritmo o velocidad / Bici), Promedio de potencia, Alpha1 móvil (últimos minutos).
+• Probado en un Edge 540 (3×10' SST en rodillo); faltan pruebas de coexistencia ANT+ con FC nativa del Edge y contraste con ECG/Kubios.

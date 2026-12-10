@@ -97,6 +97,21 @@ class ReplaySource {
         return 2.8f + 1.4f * ((hrAt(_nextBeatMs) - 120.0f) / 50.0f);
     }
 
+    // Power in W that follows the HR like speed() does (150 -> 300 W), with a
+    // little wobble, so the bike set has numbers in the simulator.
+    public function power() as Number {
+        // The wobble comes from the beat index, not noise(): that would
+        // advance the RR generator's seed and change the replayed beats.
+        return (150.0f + (speed() - 2.8f) * 107.0f
+                + ((_beatIdx % 7) - 3) * 2).toNumber();
+    }
+
+    // Synthetic cadence (88..96 rpm) without touching the RR PRNG seed.
+    public function cadence() as Number {
+        return (88.0f + (speed() - 2.8f) * 5.0f
+                + ((_beatIdx % 5) - 2)).toNumber();
+    }
+
     private function noise() as Float {
         _seed = (_seed * 75 + 74) % 65537;
         return ((_seed % 2001) - 1000).toFloat() / 1000.0f;

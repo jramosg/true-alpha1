@@ -1,7 +1,7 @@
 Version 1.0.0 — Initial Release
 
 • Full Smoothness Priors detrending (λ = 500, 10-phase LDL' solver) + DFA-1 over scales 4–16 on a 120 s rolling window.
-• Causal median/MAD artifact correction with sum matching and strict < 3% quality gate (explicit status causes: Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR).
+• Causal median/MAD artifact correction with sum matching and strict quality gate under 3% (explicit status causes: Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR).
 • Sharp HR-transition marker (~) to flag transient α1 inflation during surges.
 • Clean Lap α1 metrics (lap_alpha1_avg discarding the first 120 s + steady-state lap_alpha1_end).
 • Live trend arrow, configurable VT1/VT2 thresholds, and hysteresis vibration alerts.

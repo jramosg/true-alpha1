@@ -286,6 +286,41 @@ python3 scripts/compare_reference.py \
 5. **Cruces de umbral.** Instantes en que alfa1 baja de 0.75 y de 0.50 (3 puntos consecutivos por debajo, tras estar 0.02 por encima), emparejados entre reloj y referencia: diferencia de tiempo y de FC en el cruce.
 6. **Criterios de aceptación** (sección 8) con PASS / FAIL / N/A y la frase de que pasar no valida la fisiología.
 
+## 7b. Experimento (h): Edge en bicicleta (versión beta `beta/edge-bike`)
+
+Nada de esto se ha probado en un Edge físico; el simulador solo demuestra que
+compila, que los cálculos son correctos y que las pantallas se dibujan. Una
+salida con un Edge 540 y banda de pecho (o 540 + 840 si hay dos) cierra lo
+siguiente. Anota el modelo y el firmware del Edge.
+
+1. **Perfil.** Con `Modo de métricas = Auto`, ¿muestra el campo el juego de
+   bici en el perfil de ciclismo (y de e-bike) y el de carrera en el de correr?
+   Si no, prueba `Bici` forzado y anota qué devuelve el Edge (el campo no puede
+   leer `Activity.getProfileInfo()` en todos los modelos).
+2. **Potencia.** Compara la potencia a 3 s del campo con la del propio Edge en
+   un campo nativo de la misma pantalla durante un tramo estable y uno con
+   arrancadas: deben coincidir salvo ±1 W. Con `Promedio de potencia = 1/3/5/10/30`.
+3. **Vuelta.** Pulsa lap varias veces: la potencia de vuelta debe coincidir con
+   la «Pot. vuelta» nativa (promedio con ceros), y el α1 de vuelta no debe
+   mostrar valor en los primeros 120 s de cada vuelta.
+4. **α1 de N minutos.** Con `Promedio de α1 = 2/3/4`, ¿sigue al α1 en vivo con
+   retraso y sin saltos? Debe mostrar `--` hasta tener 3 evaluaciones.
+5. **Radios.** ¿Coexiste la lectura de RR por ANT+ o BLE con el sensor de
+   potencia y con el HR que el Edge ya usa? Anota si se pierden latidos o
+   potencia cuando el campo está activo; mira los GAP del FIT.
+6. **Memoria y tiempo.** Con el Edge ya cargado de campos nativos, ¿hay
+   errores de memoria o aviso del *watchdog*? (Mismo método que el
+   experimento (b).)
+7. **Diseños.** Captura 1, 2, 3 y 6 campos por pantalla y compáralos con
+   `docs/EDGE_BIKE.md`.
+8. **FIT.** Sube el FIT al Lab: la potencia, la NP, las vueltas y los umbrales
+   en vatios (con IC) deben coincidir con lo que muestra Garmin Connect.
+9. **Referencia (g) en bici.** El mismo montaje que el experimento (g), pero en
+   rodillo o carretera estable (el α1 es sensible a transiciones fuertes de
+   esfuerzo, así que los tramos escalonados de 5 a 10 min son los útiles).
+   Sin esta referencia (ECG o una banda validada), el α1 del campo en bici
+   sigue sin estar validado y la ficha no debe decir lo contrario.
+
 ## 8. Criterios de aceptación (fijados antes de los datos)
 
 Se evalúan por carrera sobre la referencia **offline** (LT), salvo C4. Las cifras son las constantes `CRITERIA` de `scripts/compare_reference.py`. Son propuestas razonadas, no derivadas de datos reales: parten de `research/dfa/REPORT.md` (DE de una ventana de 120 s ≈ 0.064, de modo que 1.96 x DE ≈ 0.125 para C2; sesgo del corrector causal frente a la serie limpia entre +0.001 y +0.015 con 0 a 8 % de artefactos sintéticos para C1; escalón de 5 lpm de la carrera R3 para C6). Se pueden endurecer, no relajar, tras ver los datos.

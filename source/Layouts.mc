@@ -13,6 +13,14 @@ import Toybox.WatchUi;
 //   L  large      : M plus artifact %, strap battery and a 10 min sparkline
 //                   of alpha1 with the VT1 / VT2 reference lines
 //
+// With the bike set on (FieldState.bike, an Edge or any bike profile) heart
+// rate and pace give way to up to six cells (FieldState.cells): power, lap
+// power, heart rate, lap alpha1, alpha1 of the last N minutes, artifacts.
+// Cells are filled row by row, two per row (one per row in a narrow slot), as
+// many rows as the height allows, so a small slot keeps the most useful ones.
+// The large size shows alpha1 and the power as two big numbers and the other
+// five cells below them.
+//
 // Colour is never the only cue: the zone is also printed (AER / TRN / ANA,
 // followed by ~ when a sharp heart-rate change inside the window may have
 // inflated the value) and an invalid alpha1 is "--" with the reason.
@@ -102,6 +110,10 @@ module Layouts {
             return ((xb > _w) ? _w : xb) - ((xa < 0) ? 0 : xa);
         }
 
+        public function isRound() as Boolean {
+            return _round;
+        }
+
         // Sets l and r to the x range of the slot that is visible over the
         // whole height y0..y1 (slot coordinates), less a small margin.
         public function band(y0 as Number, y1 as Number) as Void {
@@ -160,12 +172,49 @@ module Layouts {
         return light ? 0x707070 : 0x9E9E9E;
     }
 
+    function divider(light as Boolean) as Number {
+        return light ? 0xCCCCCC : 0x383838;
+    }
+
+    function artifactInk(st as FieldState, fg as Number, light as Boolean)
+            as Number {
+        if (st.artifactPct >= 3.0f) {
+            return red(light);
+        }
+        if (st.artifactPct >= 1.5f) {
+            return amber(light);
+        }
+        return fg;
+    }
+
+    function cardInk(st as FieldState, code as Number, fg as Number,
+                     light as Boolean) as Number {
+        if (code == 1) {
+            return (st.lapAlpha1 >= 0.0f)
+                ? colorFor(st.lapAlpha1, st, light) : grey(light);
+        }
+        if (code == 2) {
+            return (st.alphaAvg >= 0.0f)
+                ? colorFor(st.alphaAvg, st, light) : grey(light);
+        }
+        if (code == 3) {
+            return grey(light);
+        }
+        if (code == 4) {
+            return artifactInk(st, fg, light);
+        }
+        return fg;
+    }
+
     function colorFor(a as Float, st as FieldState, light as Boolean)
             as Number {
         if (a >= st.vt1) {
-            return green(light);
+            return light ? 0x008F3C : 0x00E676;
         }
-        return (a >= st.vt2) ? amber(light) : red(light);
+        if (a >= st.vt2) {
+            return light ? 0xC77700 : 0xFFB300;
+        }
+        return light ? 0xD32F2F : 0xFF5252;
     }
 
     function zoneText(st as FieldState) as String {
@@ -197,17 +246,14 @@ module Layouts {
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    function ink(st as FieldState, light as Boolean) as Number {
-        return st.valid ? colorFor(st.alpha1, st, light) : grey(light);
-    }
-
     // The alpha1 value (or "--") centred in a box; returns the width drawn.
     function putAlpha(dc as Graphics.Dc, st as FieldState, light as Boolean,
                       cx as Number, cy as Number, maxW as Number,
                       maxH as Number) as Number {
         var s = st.valid ? st.alphaText : "--";
         var font = fit(dc, s, st.valid ? NUM_FONTS : TXT_FONTS, maxW, maxH);
-        dc.setColor(ink(st, light), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(st.valid ? colorFor(st.alpha1, st, light) : grey(light),
+                    Graphics.COLOR_TRANSPARENT);
         put(dc, cx, cy, font, s);
         return dc.getTextWidthInPixels(s, font);
     }
@@ -241,7 +287,8 @@ module Layouts {
                      maxH as Number) as Void {
         var s = zoneText(st);
         if (s.length() > 0) {
-            dc.setColor(ink(st, light), Graphics.COLOR_TRANSPARENT);
+            dc.setColor(st.valid ? colorFor(st.alpha1, st, light) : grey(light),
+                        Graphics.COLOR_TRANSPARENT);
             var font = fit(dc, s, SMALL_FONTS, maxW, maxH);
             if (st.valid && st.trend >= -1) {
                 var fh = dc.getFontHeight(font);
@@ -281,8 +328,49 @@ module Layouts {
             putAlpha(dc, st, light, cx, cy, maxW, maxH);
             return;
         }
-        dc.setColor(ink(st, light), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(st.valid ? colorFor(st.alpha1, st, light) : grey(light),
+                    Graphics.COLOR_TRANSPARENT);
         put(dc, cx, cy, font, s);
+    }
+
+    // True only when s contains strictly digits and '.' so Garmin bitmap
+    // NUMBER fonts never drop '-', 's', or '%'.
+    function isNumericValue(s as String) as Boolean {
+        var n = s.length();
+        if (n == 0) {
+            return false;
+        }
+        var chars = s.toCharArray();
+        for (var i = 0; i < n; i += 1) {
+            var c = chars[i];
+            if (!((c >= '0' && c <= '9') || c == '.')) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Two-line metric card: compact muted label on top, LARGE value below.
+    function putCard(dc as Graphics.Dc, label as String, val as String,
+                     valColor as Number, light as Boolean,
+                     cx as Number, t as Number, w as Number, h as Number)
+            as Void {
+        var minLh = dc.getFontHeight(Graphics.FONT_XTINY);
+        var lh = h * 28 / 100;
+        if (lh < minLh) {
+            lh = minLh;
+        }
+        if (lh > h / 2) {
+            lh = h / 2;
+        }
+        var vh = h - lh;
+        dc.setColor(grey(light), Graphics.COLOR_TRANSPARENT);
+        put(dc, cx, t + lh / 2 + 1,
+            fit(dc, label, SMALL_FONTS, w * 92 / 100, lh), label);
+        dc.setColor(valColor, Graphics.COLOR_TRANSPARENT);
+        var fonts = isNumericValue(val) ? NUM_FONTS : TXT_FONTS;
+        put(dc, cx, t + lh + vh / 2,
+            fit(dc, val, fonts, w * 92 / 100, vh * 98 / 100), val);
     }
 
     // alpha1 over its marker/reason in the box (cx = centre, t..t+h), or on
@@ -291,7 +379,7 @@ module Layouts {
                          cx as Number, t as Number, w as Number, h as Number)
             as Void {
         if (twoLines(dc, h)) {
-            var vh = h * 64 / 100;
+            var vh = h * 68 / 100;
             putAlpha(dc, st, light, cx, t + vh / 2, w, vh * 94 / 100);
             putZone(dc, st, light, cx, t + vh + (h - vh) / 2, w, h - vh);
         } else {
@@ -313,20 +401,123 @@ module Layouts {
                       cx as Number, top as Number, w as Number, h as Number,
                       value as String, caption as String) as Void {
         var two = twoLines(dc, h);
-        var vh = two ? h * 62 / 100 : h;
+        var vh = two ? h * 68 / 100 : h;
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        put(dc, cx, top + vh / 2, fit(dc, value, NUM_FONTS, w * 86 / 100, vh),
+        var fonts = isNumericValue(value) ? NUM_FONTS : TXT_FONTS;
+        put(dc, cx, top + vh / 2, fit(dc, value, fonts, w * 88 / 100, vh * 94 / 100),
             value);
         if (two) {
             dc.setColor(grey(light), Graphics.COLOR_TRANSPARENT);
             put(dc, cx, top + vh + (h - vh) / 2,
-                fit(dc, caption, SMALL_FONTS, w * 86 / 100, h - vh), caption);
+                fit(dc, caption, SMALL_FONTS, w * 88 / 100, h - vh), caption);
         }
     }
 
     function drawS(dc as Graphics.Dc, st as FieldState, g as Geom,
-                   light as Boolean) as Void {
-        putAlphaBlock(dc, st, g, light, g.top, g.bottom - g.top);
+                   fg as Number, light as Boolean) as Void {
+        var t = g.top;
+        var h = g.bottom - g.top;
+        var ds = System.getDeviceSettings();
+        if (st.bike && dc.getWidth() * 100 >= ds.screenWidth * 70
+                && dc.getWidth() >= h * 2) {
+            // A wide, short slot (a bike computer's 4-5 field full-width row):
+            // alpha1 and the power (or HR if no power) side by side.
+            g.band(t, t + h);
+            var uw = g.r - g.l;
+            var aw = uw * 56 / 100;
+            putAlphaBox(dc, st, light, g.l + aw / 2, t, aw, h);
+            putValue(dc, fg, light, g.l + aw + (uw - aw) / 2, t, uw - aw, h,
+                     st.wText, st.hasPower ? st.wCaption : st.sUnitBpm);
+            return;
+        }
+        putAlphaBlock(dc, st, g, light, t, h);
+    }
+
+    // Bike 2x2 card grid inside [x, x+w] x [t, t+h] with subtle hairlines.
+    function putBikeCards(dc as Graphics.Dc, st as FieldState, fg as Number,
+                          light as Boolean, x as Number, w as Number,
+                          t as Number, h as Number) as Void {
+        var cw = w / 2;
+        var rh = h / 2;
+        dc.setPenWidth(1);
+        dc.setColor(divider(light), Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(x + cw, t + 4, x + cw, t + h - 4);
+        dc.drawLine(x + 4, t + rh, x + w - 4, t + rh);
+        for (var idx = 0; idx < 4; idx += 1) {
+            var r = idx / 2;
+            var c = idx % 2;
+            putCard(dc, st.bikeCardLabels[idx], st.bikeCardVals[idx],
+                    cardInk(st, st.bikeCardColors[idx], fg, light), light,
+                    x + c * cw + cw / 2, t + r * rh, cw, rh);
+        }
+    }
+
+    // Cards for Bike M inside [x, x+w] x [t, t+h]: 2x2 when tall enough,
+    // else 1x2 (Hero Power/HR + HR/Lap A1).
+    function putBikeMCards(dc as Graphics.Dc, st as FieldState, fg as Number,
+                           light as Boolean, x as Number, w as Number,
+                           t as Number, h as Number, twoCardRows as Boolean)
+            as Void {
+        var col0Label = st.hasPower ? st.wCaption : st.sLabelHr;
+        var col0Val = st.hasPower ? st.wText : st.hrText;
+        var col0Ink = col0Val.equals("--") ? grey(light) : fg;
+        var cw = w / 2;
+        dc.setPenWidth(1);
+        dc.setColor(divider(light), Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(x + cw, t + 4, x + cw, t + h - 4);
+        if (twoCardRows) {
+            var rh = h / 2;
+            dc.drawLine(x + 4, t + rh, x + w - 4, t + rh);
+            putCard(dc, col0Label, col0Val, col0Ink, light,
+                    x + cw / 2, t, cw, rh);
+            putCard(dc, st.bikeCardLabels[1], st.bikeCardVals[1],
+                    cardInk(st, st.bikeCardColors[1], fg, light), light,
+                    x + cw + cw / 2, t, cw, rh);
+            putCard(dc, st.bikeCardLabels[0], st.bikeCardVals[0],
+                    cardInk(st, st.bikeCardColors[0], fg, light), light,
+                    x + cw / 2, t + rh, cw, rh);
+            putCard(dc, st.bikeCardLabels[2], st.bikeCardVals[2],
+                    cardInk(st, st.bikeCardColors[2], fg, light), light,
+                    x + cw + cw / 2, t + rh, cw, rh);
+        } else {
+            putCard(dc, col0Label, col0Val, col0Ink, light,
+                    x + cw / 2, t, cw, h);
+            var rightIdx = st.hasPower ? 1 : 2;
+            putCard(dc, st.bikeCardLabels[rightIdx],
+                    st.bikeCardVals[rightIdx],
+                    cardInk(st, st.bikeCardColors[rightIdx], fg, light),
+                    light, x + cw + cw / 2, t, cw, h);
+        }
+    }
+
+    // Bike M: alpha1 beside large cards in a wide slot (Edge 3/4-field rows),
+    // or alpha1 above cards in a tall slot.
+    function drawBikeM(dc as Graphics.Dc, st as FieldState, g as Geom,
+                       fg as Number, light as Boolean, w as Number) as Void {
+        var t = g.top;
+        var h = g.bottom - g.top;
+        g.band(t, t + h);
+        var l = g.l;
+        var uw = g.r - g.l;
+        var twoCardRows = h >= dc.getFontHeight(Graphics.FONT_XTINY) * 5;
+        if (w >= h * 3 / 2) {
+            var aw = uw * 42 / 100;
+            putAlphaBox(dc, st, light, l + aw / 2, t, aw, h);
+            dc.setPenWidth(1);
+            dc.setColor(divider(light), Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(l + aw, t + 4, l + aw, t + h - 4);
+            putBikeMCards(dc, st, fg, light, l + aw, uw - aw, t, h,
+                          twoCardRows);
+        } else {
+            var th = h * 42 / 100;
+            putAlphaBlock(dc, st, g, light, t, th);
+            g.band(t + th, t + h);
+            dc.setPenWidth(1);
+            dc.setColor(divider(light), Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(g.l + 4, t + th, g.r - 4, t + th);
+            putBikeMCards(dc, st, fg, light, g.l, g.r - g.l, t + th, h - th,
+                          twoCardRows);
+        }
     }
 
     // Wide M needs three columns (alpha1 46 %, HR and pace 27 % each), and a
@@ -362,7 +553,7 @@ module Layouts {
             putValue(dc, fg, light, g.l + bw + bw / 2, t + th, bw, h - th,
                      st.paceText, st.paceUnit);
         } else {
-            drawS(dc, st, g, light);
+            drawS(dc, st, g, fg, light);
         }
     }
 
@@ -386,45 +577,76 @@ module Layouts {
                        light as Boolean, t as Number, h as Number) as Void {
         g.band(t, t + h);
         var l = g.l;
+        var uw = g.r - g.l;
         var fh = dc.getFontHeight(Graphics.FONT_XTINY);
-        var lbl = (g.r - g.l >= 150 && h >= 5 * fh)
-            ? dc.getTextWidthInPixels("0.75", Graphics.FONT_XTINY) + 3 : 0;
-        var pw = g.r - g.l - lbl;
-        if (h < 12 || pw <= 0) {
+        var lbl = (uw >= 140 && h >= 3 * fh)
+            ? dc.getTextWidthInPixels("0.75", Graphics.FONT_XTINY) + 4 : 0;
+        var pw = uw - lbl;
+        if (h < 14 || pw <= 0) {
             return;
         }
-        var span = SPARK_MAX - SPARK_MIN;
-        var b = t + h;
+        var pad = (h >= 36) ? 4 : 2;
+        var plotT = t + pad;
+        var plotH = h - 2 * pad;
+        var plotB = plotT + plotH;
+
+        var yMin = 0.25f;
+        if (st.vt2 - 0.12f < yMin) {
+            yMin = st.vt2 - 0.12f;
+        }
+        if (yMin < 0.05f) {
+            yMin = 0.05f;
+        }
+        var yMax = 1.25f;
+        if (st.vt1 + 0.20f > yMax) {
+            yMax = st.vt1 + 0.20f;
+        }
+        var n = st.sparkCount();
+        var maxV = 0.0f;
+        for (var i = 0; i < n; i += 1) {
+            var v = st.sparkAt(i);
+            if (v > maxV) {
+                maxV = v;
+            }
+        }
+        if (maxV > yMax - 0.08f) {
+            var step = (((maxV + 0.15f) * 4.0f).toNumber() + 1).toFloat() / 4.0f;
+            yMax = (step > 1.85f) ? 1.85f : step;
+        }
+        var span = yMax - yMin;
+
         dc.setPenWidth(1);
         // Reference lines at VT1 and VT2.
         var refs = [st.vt1, st.vt2];
         for (var i = 0; i < 2; i += 1) {
-            var y = b - ((refs[i] - SPARK_MIN) / span * h).toNumber();
+            var y = plotB - ((refs[i] - yMin) / span * plotH).toNumber();
             dc.setColor(grey(light), Graphics.COLOR_TRANSPARENT);
             dc.drawLine(l, y, l + pw, y);
             if (lbl > 0) {
-                dc.drawText(l + pw + 2, y, Graphics.FONT_XTINY,
+                dc.drawText(l + pw + 3, y, Graphics.FONT_XTINY,
                             refs[i].format("%.2f"),
                             Graphics.TEXT_JUSTIFY_LEFT
                             | Graphics.TEXT_JUSTIFY_VCENTER);
             }
         }
         // The series, newest at the right edge; gaps stay gaps.
-        dc.setPenWidth(h >= 50 ? 2 : 1);
-        var n = st.sparkCount();
+        var lineW = (uw >= 360) ? 3 : ((h >= 40) ? 2 : 1);
+        dc.setPenWidth(lineW);
         var dx = pw.toFloat() / (Limits.SPARK_N - 1);
         var px = 0;
         var py = 0;
         var havePrev = false;
+        var lastX = 0;
+        var lastY = 0;
+        var lastV = -1.0f;
         for (var i = 0; i < n; i += 1) {
             var v = st.sparkAt(i);
             if (v < 0.0f) {
                 havePrev = false;
             } else {
                 var x = l + ((Limits.SPARK_N - n + i) * dx).toNumber();
-                var vv = (v > SPARK_MAX) ? SPARK_MAX
-                    : ((v < SPARK_MIN) ? SPARK_MIN : v);
-                var y = b - ((vv - SPARK_MIN) / span * h).toNumber();
+                var vv = (v > yMax) ? yMax : ((v < yMin) ? yMin : v);
+                var y = plotB - ((vv - yMin) / span * plotH).toNumber();
                 dc.setColor(colorFor(v, st, light), Graphics.COLOR_TRANSPARENT);
                 if (havePrev) {
                     dc.drawLine(px, py, x, y);
@@ -434,9 +656,114 @@ module Layouts {
                 px = x;
                 py = y;
                 havePrev = true;
+                lastX = x;
+                lastY = y;
+                lastV = v;
             }
         }
         dc.setPenWidth(1);
+        if (lastV >= 0.0f) {
+            dc.setColor(colorFor(lastV, st, light), Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(lastX, lastY, (uw >= 360) ? 4 : 3);
+        }
+    }
+
+    function drawBikeFooter(dc as Graphics.Dc, st as FieldState, fg as Number,
+                            light as Boolean, l as Number, uw as Number,
+                            y as Number, fh as Number) as Void {
+        var halfW = uw / 2;
+        if (st.bikeFooterLeft.length() > 0) {
+            dc.setColor(artifactInk(st, fg, light), Graphics.COLOR_TRANSPARENT);
+            var fl = fit(dc, st.bikeFooterLeft, SMALL_FONTS,
+                         halfW * 94 / 100, fh);
+            put(dc, l + halfW / 2, y + fh / 2, fl, st.bikeFooterLeft);
+        }
+        if (st.bikeFooterRight.length() > 0) {
+            dc.setColor(st.bikeFooterBatLow ? red(light) : fg,
+                        Graphics.COLOR_TRANSPARENT);
+            var fr = fit(dc, st.bikeFooterRight, SMALL_FONTS,
+                         halfW * 94 / 100, fh);
+            put(dc, l + halfW + halfW / 2, y + fh / 2, fr, st.bikeFooterRight);
+        }
+    }
+
+    function drawBikeLRound(dc as Graphics.Dc, st as FieldState, g as Geom,
+                            fg as Number, light as Boolean) as Void {
+        var top = g.top;
+        var h = g.bottom - g.top;
+        var ah = h * 30 / 100;
+        g.band(top, top + ah);
+        var half = (g.r - g.l) / 2;
+        putAlphaBox(dc, st, light, g.l + half / 2, top, half, ah);
+        putValue(dc, fg, light, g.l + half + half / 2, top, half, ah,
+                 st.wText, st.wCaption);
+        var gh = h * 42 / 100;
+        var rh = gh / 2;
+        var y = top + ah;
+        for (var r = 0; r < 2; r += 1) {
+            g.band(y + r * rh, y + (r + 1) * rh);
+            var cw = (g.r - g.l) / 2;
+            for (var c = 0; c < 2; c += 1) {
+                var idx = r * 2 + c;
+                putCard(dc, st.bikeCardLabels[idx], st.bikeCardVals[idx],
+                        cardInk(st, st.bikeCardColors[idx], fg, light),
+                        light, g.l + c * cw + cw / 2, y + r * rh, cw, rh);
+            }
+        }
+        y += gh + 2;
+        drawSpark(dc, st, g, light, y, g.bottom - y);
+    }
+
+    function drawBikeL(dc as Graphics.Dc, st as FieldState, g as Geom,
+                       fg as Number, light as Boolean) as Void {
+        var top = g.top;
+        var h = g.bottom - g.top;
+
+        g.band(top, g.bottom);
+        var l = g.l;
+        var uw = g.r - g.l;
+        var twoField = (h * 100 < System.getDeviceSettings().screenHeight * 75);
+        var ah = twoField ? (h * 39 / 100) : (h * 30 / 100);
+        var lw = uw * 52 / 100;
+        putAlphaBox(dc, st, light, l + lw / 2, top, lw, ah);
+        putValue(dc, fg, light, l + lw + (uw - lw) / 2, top, uw - lw, ah,
+                 st.wText, st.wCaption);
+        dc.setPenWidth(1);
+        dc.setColor(divider(light), Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(l + lw, top + 6, l + lw, top + ah - 6);
+        dc.drawLine(l + 4, top + ah, g.r - 4, top + ah);
+
+        if (twoField) {
+            putBikeCards(dc, st, fg, light, l, uw, top + ah, h - ah);
+            return;
+        }
+
+        var y = top + ah;
+        var gh = h * 38 / 100;
+        putBikeCards(dc, st, fg, light, l, uw, y, gh);
+        y += gh;
+
+        dc.setPenWidth(1);
+        dc.setColor(divider(light), Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(l + 4, y, g.r - 4, y);
+
+        var fh = h * 8 / 100;
+        var minFh = dc.getFontHeight(Graphics.FONT_TINY) + 4;
+        var maxFh = dc.getFontHeight(Graphics.FONT_SMALL) + 6;
+        if (fh < minFh) {
+            fh = minFh;
+        }
+        if (fh > maxFh) {
+            fh = maxFh;
+        }
+        drawBikeFooter(dc, st, fg, light, l, uw, y, fh);
+        y += fh;
+
+        dc.setPenWidth(1);
+        dc.setColor(divider(light), Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(l + 4, y, g.r - 4, y);
+
+        drawSpark(dc, st, g, light, y + 2, g.bottom - (y + 2));
     }
 
     function drawL(dc as Graphics.Dc, st as FieldState, g as Geom,
@@ -473,7 +800,9 @@ module Layouts {
             putRow(dc, g, fg, y, tr,
                    [st.hrText + " " + st.sUnitBpm,
                     st.paceText + " " + st.paceUnit]);
-            putRow(dc, g, fg, y + tr, tr, [st.artifactText, st.row2RightText]);
+            putRow(dc, g, artifactInk(st, fg, light), y + tr, tr,
+                   [st.artifactText, ""]);
+            putRow(dc, g, fg, y + tr, tr, ["", st.row2RightText]);
         } else {
             putRow(dc, g, fg, y, tr,
                    [st.hrText, st.paceText, st.artifactText]);
@@ -495,11 +824,23 @@ module Layouts {
         var g = new Geom(w, h, obscurity);
         var tier = tierFor(w, h);
         if (tier == TIER_L) {
-            drawL(dc, st, g, fg, light);
+            if (st.bike) {
+                if (g.isRound()) {
+                    drawBikeLRound(dc, st, g, fg, light);
+                } else {
+                    drawBikeL(dc, st, g, fg, light);
+                }
+            } else {
+                drawL(dc, st, g, fg, light);
+            }
         } else if (tier == TIER_M) {
-            drawM(dc, st, g, fg, light, w);
+            if (st.bike) {
+                drawBikeM(dc, st, g, fg, light, w);
+            } else {
+                drawM(dc, st, g, fg, light, w);
+            }
         } else {
-            drawS(dc, st, g, light);
+            drawS(dc, st, g, fg, light);
         }
     }
 }

@@ -50,4 +50,12 @@ module Limits {
     const ALERT_COOLDOWN_S = 60;
     // Minimum beats in the window before showing Art % on the watch screen.
     const ART_DISPLAY_MIN = 20;
+
+    // BikeMetrics. Seconds of power kept: the longest averaging choice.
+    const POWER_BUF = 30;
+    // alpha1 evaluations kept for the "last N minutes" mean: one per 10 s
+    // (ENGINE_PERIOD) for the longest window, 10 min, plus slack.
+    const ALPHA_WIN_CAP = 64;
+    // Evaluations needed before that mean is shown (30 s of valid alpha1).
+    const ALPHA_WIN_MIN = 3;
 }

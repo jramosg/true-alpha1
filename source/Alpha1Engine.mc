@@ -979,4 +979,13 @@ class Alpha1Engine {
     public function correctedFlagBack(k as Number) as Number {
         return _flags[(_ringHead - 1 - k + CAP) % CAP] & 0x7F;
     }
+
+    // Seconds of RR still needed to fill the 120 s window (0 once full).
+    public function getWarmupRemainingSec() as Number {
+        if (_full) {
+            return 0;
+        }
+        var rem = ((W_MS - _elapsed) / 1000.0f + 0.5f).toNumber();
+        return (rem > 0) ? rem : 0;
+    }
 }
