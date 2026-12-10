@@ -875,12 +875,22 @@ def check_keys_not_committed():
 
 def check_store_texts():
     """The portal rejects < and > and caps a field at 4000 characters; the
-    single paste file must equal what the one-field files say."""
+    single paste file of every store/<version>/ folder must equal what its
+    one-field files say, and the manifest version must have a folder."""
     import glob
 
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import make_portal_paste
+
     texts = sorted(glob.glob(os.path.join(ROOT, "store", "*.txt"))
-                   + glob.glob(os.path.join(ROOT, "store", "beta_edge", "*.txt")))
+                   + glob.glob(os.path.join(ROOT, "store", "*", "*.txt")))
     bad = False
+    manifest = open(os.path.join(ROOT, "manifest.xml"), encoding="utf-8").read()
+    current = re.search(r'<iq:application[^>]*\bversion="([^"]+)"', manifest)
+    if not current or current.group(1) not in make_portal_paste.versions():
+        fail(f"store/{current and current.group(1)}/ is missing: every manifest "
+             "version needs its listing texts in store/<version>/")
+        bad = True
     for f in texts:
         t = open(f, encoding="utf-8").read()
         rel = os.path.relpath(f, ROOT)
@@ -890,13 +900,11 @@ def check_store_texts():
         if len(t.strip()) > 4000 and not f.endswith("PASTE_IN_PORTAL.txt"):
             fail(f"{rel}: {len(t.strip())} characters, over the 4000 limit")
             bad = True
-    paste = os.path.join(ROOT, "store", "beta_edge", "PASTE_IN_PORTAL.txt")
-    sys.path.insert(0, os.path.join(ROOT, "scripts"))
-    import make_portal_paste
-
-    if not os.path.exists(paste) or open(paste, encoding="utf-8").read() != make_portal_paste.build():
-        fail("store/beta_edge/PASTE_IN_PORTAL.txt is out of date: run scripts/make_portal_paste.py")
-        bad = True
+    for v in make_portal_paste.versions():
+        paste = os.path.join(ROOT, "store", v, "PASTE_IN_PORTAL.txt")
+        if not os.path.exists(paste) or open(paste, encoding="utf-8").read() != make_portal_paste.build(v):
+            fail(f"store/{v}/PASTE_IN_PORTAL.txt is out of date: run scripts/make_portal_paste.py")
+            bad = True
     if not bad:
         ok(f"{len(texts)} store text files: no < or >, within 4000 characters, paste file current")
 

@@ -1,11 +1,12 @@
-# TrueAlpha1 on Garmin Edge (beta)
+# TrueAlpha1 on Garmin Edge
 
-Status: **beta.** The field builds for 16 Edge products, passes 62 simulator
-unit tests (including `BufferedBitmap` font-fit checks across Edge 530, 540,
-1040 and 1050), and has **one** indoor ride recorded on a real **Edge 540**
-(firmware 31.76, Favero power meter, 50 min `3 x 10'` SST, 6 903 beats).
-ANT+ coexistence with native Edge HR pairing and ECG/Kubios agreement are
-still unverified.
+Status: **version 1.1.0, tested on one Edge 540.** The field builds for 16 Edge
+products, passes 62 simulator unit tests (including `BufferedBitmap` font-fit
+checks across Edge 530, 540, 1040 and 1050), and has been run on a real
+**Edge 540** (firmware 31.76, Favero power meter, 50 min indoor `3 x 10'` SST,
+6 903 beats), including the redesigned cockpit. It is a single ride on a single
+device: ANT+ coexistence with native Edge HR pairing and ECG/Kubios agreement
+are still unverified.
 
 ## What it shows
 
@@ -59,7 +60,7 @@ Zone alerts (`Below VT1` / `Below VT1 and VT2`) use **audible tones**
 
 No FIT field was added: the Edge already records power, and the analyzer reads
 it. TrueAlpha1 FIT files from an Edge load in TrueAlpha1 Lab like watch files;
-on `beta/edge-bike`:
+since 1.1.0:
 
 - When the Edge FIT carries `rr_ticks` without native `heart_rate` (e.g., strap
   paired only to the data field), `fit_parser.py` synthesizes 1 Hz HR from the
@@ -86,7 +87,8 @@ on `beta/edge-bike`:
     was too small for cockpit readability, prompting the 2x2 large-card
     redesign (`42 px` `FONT_NUMBER_MEDIUM` digits on Edge 540, `48 px` on
     1040, `82 px` on 1050) and dynamic sparkline scaling (`yMax` up to `1.85`
-    so `alpha1 ~ 1.57` stays inside the plot).
+    so `alpha1 ~ 1.57` stays inside the plot). The redesigned cockpit was then
+    tested on the Edge 540.
 - **Still open**:
   - Native Edge `heart_rate` was absent in this file (`hr=0`), so ANT+
     coexistence while the Edge itself holds the strap still needs an explicit
@@ -94,22 +96,18 @@ on `beta/edge-bike`:
     the reload `GAP` fix and stack-depth reduction).
   - No ECG or Kubios reference was recorded.
 
-Keep the released 1.0.0 listing as it is and ship the Edge build separately:
+## Releasing
 
-1. Work happens on the `beta/edge-bike` branch (this repo and the analyzer).
-   In the public repo, `manifest.xml` carries a neutral placeholder `id` (which
-   is sufficient for simulator runs and USB `.prg` sideload testing). Set your
-   Connect IQ Developer Portal app `id` only locally when exporting a `.iq`
-   package, and do not commit it.
-2. Bump `manifest.xml` and the changelog only when a build is uploaded.
-3. Upload that build to the Connect IQ developer portal as a **beta app**
-   (a separate, unlisted entry) and invite testers with an Edge 540 / 840 or
-   similar; check the portal for its current limits on beta apps.
-4. Ask testers for: a TrueAlpha1 FIT file of a ride with a chest strap and a
-   power meter, the Edge model and firmware, whether the field shows the bike
-   set on the cycling profile, and the memory / error lines if any.
-5. Merge to `main` and publish as a normal update after a ride has been
-   analysed end to end (field -> FIT -> TrueAlpha1 Lab).
+The Edge work is merged into `main` (this repo and the analyzer). `main`'s
+`manifest.xml` carries the `id` of the released listing, so exporting a `.iq`
+from `main` publishes 1.1.0 as a normal update of 1.0.0, signed with the same
+key as the earlier versions.
+
+The listing texts are in `store/1.1.0/` and the Spanish upload walkthrough is
+`store/1.1.0/UPLOAD_GUIDE.md`. When users report a problem on an Edge, ask for a
+TrueAlpha1 FIT file of the ride (chest strap and power meter), the Edge model
+and firmware, whether the field shows the bike set on the cycling profile, and
+the memory / error lines if any.
 
 ## One real Edge 540 file from another alpha1 app
 

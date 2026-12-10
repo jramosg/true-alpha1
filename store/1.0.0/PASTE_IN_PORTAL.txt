@@ -1,0 +1,125 @@
+TrueAlpha1 1.0.0: texts for the Connect IQ portal.
+Copy what is between two ##### lines, without the ##### lines.
+Plain text, no angle brackets (the portal rejects them).
+Limit: 4000 characters per field.
+
+
+##### APP NAME (English) (37 chars) #####
+
+TrueAlpha1 — Live DFA α1 & Thresholds
+
+##### APP NAME (Spanish) (38 chars) #####
+
+TrueAlpha1 — DFA α1 y Umbrales en Vivo
+
+##### DESCRIPTION (English) (3960 chars) #####
+
+TrueAlpha1 brings live DFA α1 (Detrended Fluctuation Analysis short-term fractal scaling exponent, scales 4–16 over a 120 s window) to your Garmin watch while running, with strict artifact handling, lap metrics that exclude the previous lap, threshold alerts that wait for stable readings, and full raw-RR logging in the FIT file.
+
+BETA: WHAT IS AND IS NOT VERIFIED
+• Done: bit-exact with the project's float32 reference on 28 test vectors and a 10-minute stream; 56 simulator unit tests; synthetic RR data.
+• Not done: a run on a physical watch with a chest strap; comparison against ECG or Kubios. Treat α1 as an experimental training aid, not a medical measurement.
+
+HOW TRUEALPHA1 WORKS
+
+1. Smoothness Priors Detrending (λ = 500) on Your Watch
+A banded LDL' Smoothness Priors solver (λ = 500, as in published α1 threshold work; equivalence with Kubios not verified) runs on the watch in 10 light phases to stay clear of the compute() watchdog in the simulator. Real-hardware timing is still to be measured.
+
+2. Causal Artifact Correction + Quality Gate (under 3%)
+A causal median/MAD classifier reconstructs missed, extra and ectopic beats while preserving the time axis. If corrected beats reach 3%, a burst exceeds 9 beats or the signal drops (over 3 s), it shows "--" and why (Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR). A drop up to 6 s keeps the window (value flagged "~"); longer restarts it. Ectopic beats below about 8% go undetected.
+
+3. Sharp HR-Transition Marker (~)
+A sudden sprint, hill surge or interval jump inflates DFA α1 for ~2 minutes. TrueAlpha1 detects rapid heart-rate shifts in the window and marks the zone with "~" (transitional = 1 in FIT), so a transient spike is less likely to pass for easy Zone 2. It flags the value; it does not correct it.
+
+4. Uncontaminated Lap α1 (lap_alpha1_avg & lap_alpha1_end)
+A naive lap average mixes the first 120 s of a new lap with beats from the previous lap. TrueAlpha1 discards them before computing lap_alpha1_avg and also logs lap_alpha1_end (mean of the last non-transitional evaluations). Made for 4–6 minute VT1/VT2 step tests.
+
+5. Live Trend Arrow + Smart Vibration Alerts
+See whether α1 is rising, steady or drifting down before VT1. Optional vibration alerts (Off / Below VT1 / Below VT1 and VT2) fire after 3 consecutive non-transitional evaluations (~30 s), with hysteresis and a 60 s cooldown.
+
+6. Dual-Radio Auto Arbitration (ANT+ & BLE)
+Reads raw RR directly from your chest strap over ANT+ (Page 4 missed-beat recovery) or BLE (Heart Rate Service, GATT recovery/rescan). With Sensor = Auto, whichever delivers RR first locks. Not yet tested inside a data field on a real watch.
+
+7. Complete Beat-by-Beat FIT Audit Trail
+Records 11 developer fields in your .fit file: per-second alpha1, artifact_pct, transitional, raw rr_ticks[6] + per-beat rr_flag[6] verdicts (OK, MISSED, EXTRA, ECTOPIC, OUTLIER, DROPPED, GAP), session totals (alpha1_avg, time_below_vt1_s, time_below_vt2_s, valid_pct) and lap metrics. Pauses are marked GAP.
+
+8. Adaptive 3-Tier Layout (93 Watches Supported)
+• Small: coloured α1 + zone (AER / TRN / ANA, ~, trend arrow) or status reason.
+• Medium: α1 + heart rate + pace / speed / lap avg pace.
+• Large: adds artifact %, live lap α1 (or strap battery on connect / ≤ 20%) and a 10-minute α1 sparkline with VT1/VT2 lines.
+
+REQUIREMENTS & WEB LAB
+• Chest strap with RR intervals (Polar H10/H9, Garmin HRM-Pro); wrist optical HR cannot be used. BLE tip: if already paired via BLE, unpair or use ANT+.
+• Warm-up: ~2 min running for first 120 s window. Tuned on synthetic data for running HR (100–195 bpm; below ~100 bpm often shows "--").
+• FIT note: Raw RR needs Data Recording = Every Second (Smart Recording loses beats). Own field names; no-alpha1 seconds use FIT-invalid (-1.0 audit option); Strava strips developer fields.
+• Web Lab (Free Beta): Analyze .fit workouts (HRVT1/HRVT2 thresholds, f32 vs f64, trends) at https://truealpha1.jonramos.dev
+
+##### DESCRIPTION (Spanish) (3899 chars) #####
+
+TrueAlpha1 lleva el DFA α1 en vivo (exponente fractal a corto plazo, escalas 4–16, ventana de 120 s) a tu reloj Garmin mientras corres: con corrección causal de artefactos, métricas de vuelta que excluyen la vuelta anterior, alertas por vibración que esperan lecturas estables y registro de los RR crudos en el archivo .fit.
+
+BETA: LO VERIFICADO Y LO PENDIENTE
+• Hecho: bit a bit con la referencia float32 del proyecto en 28 vectores y una serie de 10 min; 56 pruebas en el simulador; datos sintéticos.
+• Pendiente: carrera en reloj físico con banda pectoral; comparación con ECG o Kubios. El α1 es una ayuda experimental, no una medida médica.
+
+CÓMO FUNCIONA TRUEALPHA1
+
+1. Smoothness Priors (λ = 500) en el reloj
+Factorización LDL' en banda de Smoothness Priors (λ = 500, como en los trabajos publicados sobre α1; equivalencia con Kubios sin verificar), en 10 fases ligeras para no disparar el watchdog en el simulador. Tiempo en reloj real por medir.
+
+2. Corrector causal + puerta de calidad (por debajo del 3%)
+Reconstruye latidos omitidos, extra y ectópicos respetando el eje temporal. Con artefactos ≥ 3%, ráfaga de más de 9 latidos o corte de señal (más de 3 s), muestra "--" y la causa (Calentando, Corte, Sin señal, Artefactos, FC baja, RR plano). Un corte ≤ 6 s conserva la ventana (con "~"); uno mayor la reinicia. Los ectópicos por debajo de un 8% aproximado no se detectan.
+
+3. Aviso de transición brusca de FC (~)
+Un sprint, una cuesta fuerte o el inicio de una serie inflan el α1 durante ~2 minutos. TrueAlpha1 detecta saltos bruscos de pulso en la ventana y marca la zona con "~" (transitional = 1 en el FIT): es menos probable confundir ese pico con Zona 2. Avisa; no corrige.
+
+4. α1 por vuelta sin contaminación (lap_alpha1_avg y lap_alpha1_end)
+Una media ingenua mezcla los primeros 120 s de cada vuelta con latidos de la vuelta anterior. TrueAlpha1 los descarta antes de calcular lap_alpha1_avg y además registra lap_alpha1_end (media de las últimas evaluaciones no transitorias): pensado para tests escalonados de 4–6 min.
+
+5. Flecha de tendencia + alertas hápticas con histéresis
+Anticipa si tu α1 sube, se mantiene o cae antes de VT1. Alertas opcionales por vibración (Desactivadas / Bajo VT1 / Bajo VT1 y VT2): vibran tras 3 evaluaciones consecutivas no transitorias (~30 s), con histéresis y pausa de 60 s.
+
+6. Doble radio automática (ANT+ y BLE)
+Se conecta a la banda pectoral por ANT+ (recupera latidos perdidos vía Page 4) o BLE (con reconexión ante fallos GATT). En modo Auto, la primera radio que entrega un RR gana y apaga la otra. Aún sin probar dentro de un campo de datos en un reloj real.
+
+7. Auditoría latido a latido en el FIT
+Graba 11 campos de desarrollador: alpha1, artifact_pct, transitional, los RR crudos rr_ticks[6] con el veredicto de cada latido rr_flag[6] (sin valor = valor inválido de FIT; opción -1.0), totales de sesión (alpha1_avg, time_below_vt1_s, time_below_vt2_s, valid_pct) y métricas de vuelta.
+
+8. Diseño adaptativo en 3 tamaños para 93 relojes
+• Pequeño: α1 con color + zona (AER / TRN / ANA, ~, flecha de tendencia) o motivo.
+• Medio: α1 + pulso + ritmo / velocidad / ritmo medio de vuelta.
+• Grande: añade % artefactos, α1 de vuelta (o batería al conectar / ≤ 20%) y gráfica de 10 min con líneas VT1/VT2.
+
+REQUISITOS Y LABORATORIO WEB
+• Requiere banda pectoral con RR (Polar H10/H9, Garmin HRM-Pro); el sensor óptico de muñeca no sirve para DFA α1. Consejo BLE: si ya está emparejada por BLE, olvida ese enlace o usa ANT+.
+• Calentamiento: ~2 min corriendo para la primera ventana (120 s). Ajustado con datos sintéticos para carrera (100–195 lpm; bajo ~100 lpm suele mostrar "--").
+• Nota FIT: exige Registro de datos = Cada segundo (Modo Inteligente pierde latidos); pausas marcadas GAP; Strava borra campos de desarrollador.
+• Web Lab (Beta gratis): analiza .fit (HRVT1/HRVT2, f32 vs f64, tendencias) en https://truealpha1.jonramos.dev
+
+##### WHAT'S NEW (English) (940 chars) #####
+
+Version 1.0.0 — Initial Release
+
+• Full Smoothness Priors detrending (λ = 500, 10-phase LDL' solver) + DFA-1 over scales 4–16 on a 120 s rolling window.
+• Causal median/MAD artifact correction with sum matching and strict quality gate under 3% (explicit status causes: Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR).
+• Sharp HR-transition marker (~) to flag transient α1 inflation during surges.
+• Clean Lap α1 metrics (lap_alpha1_avg discarding the first 120 s + steady-state lap_alpha1_end).
+• Live trend arrow, configurable VT1/VT2 thresholds, and hysteresis vibration alerts.
+• Dual-radio ANT+ and BLE auto-arbitration with automatic BLE GATT recovery.
+• 11 FIT developer fields including optional raw rr_ticks[6] (exact 1/1024 s ticks) and per-beat rr_flag[6] verdicts. Pauses and auto-pause are marked GAP; raw RR needs Data Recording = Every Second.
+• Adaptive Small / Medium / Large layouts across 93 Garmin watches (EN / ES).
+
+##### WHAT'S NEW (Spanish) (1008 chars) #####
+
+Versión 1.0.0 — Lanzamiento inicial
+
+• Smoothness Priors completo (λ = 500, factorización LDL' en 10 fases) + DFA-1 en escalas 4–16 sobre ventana móvil de 120 s.
+• Corrección causal de artefactos por mediana/MAD con reconstrucción de sumas y puerta estricta por debajo del 3% (motivos explícitos: Calentando, Corte, Sin señal, Artefactos, FC baja, RR plano).
+• Marcador de transición brusca de FC (~) para señalar subidas transitorias de α1.
+• Métricas limpias de vuelta (lap_alpha1_avg descartando los primeros 120 s + lap_alpha1_end estable).
+• Flecha de tendencia en vivo, umbrales VT1/VT2 configurables y alertas hápticas con histéresis.
+• Doble radio ANT+ y BLE con selección automática y recuperación GATT.
+• 11 campos FIT de desarrollador, incluidos rr_ticks[6] crudos (ticks exactos de 1/1024 s) y veredictos rr_flag[6]. Las pausas y la autopausa se marcan como GAP; los RR crudos exigen Registro de datos = Cada segundo.
+• Diseño adaptativo Pequeño / Medio / Grande para 93 relojes Garmin (EN / ES).
+
+##### END #####
