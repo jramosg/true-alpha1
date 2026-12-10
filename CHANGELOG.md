@@ -5,12 +5,13 @@ TrueAlpha1 is available on the [Connect IQ Store](https://apps.garmin.com/apps/f
 
 ## [1.1.0] - 2026-12-10
 
-Beta, Edge bike computers. Not on the public listing (1.0.0 stays as it is).
-Builds for 160 devices, passes 62 simulator unit tests (including
+Edge bike computers. Not on the public listing yet (1.0.0 is the listed
+version). Builds for 160 devices, passes 62 simulator unit tests (including
 `BufferedBitmap` font-fit checks across Edge 530/540/1040/1050 and watches),
-and was tested on a real Edge 540 (`3 x 10'` SST indoor ride with Favero
-power meter, `6 903` beats; ANT+ coexistence with native Edge HR pairing and
-ECG/Kubios agreement remain open — see `docs/EDGE_BIKE.md`).
+and was tested on a real Edge 540, including the redesigned cockpit (`3 x 10'`
+SST indoor ride with Favero power meter, `6 903` beats; ANT+ coexistence with
+native Edge HR pairing and ECG/Kubios agreement remain open — see
+`docs/EDGE_BIKE.md`).
 
 ### Added
 - 16 Edge bike computers as targets (530, 540, 550, 830, 840, 850, 1030,

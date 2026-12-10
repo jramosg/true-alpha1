@@ -1,5 +1,7 @@
 # TrueAlpha1 — Garmin Connect IQ Store Listing (EN / ES)
 
+> This file documents the 1.0.0 listing. The texts of each version are in `store/<version>/` (`store/1.0.0/` as published, `store/1.1.0/` for the Edge release).
+
 Ready-to-paste copy for the Garmin Connect IQ Developer Portal. Every statement below is limited to what the repository evidence supports (see [VALIDATION.md](VALIDATION.md), [../research/dfa/REPORT.md](../research/dfa/REPORT.md) and the pending real-world experiments in [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md)). The listing describes TrueAlpha1's own design and test status; it makes no claim about other apps.
 
 **Claims policy (until the real-world validation is done):**

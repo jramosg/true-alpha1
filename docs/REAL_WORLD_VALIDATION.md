@@ -286,12 +286,15 @@ python3 scripts/compare_reference.py \
 5. **Cruces de umbral.** Instantes en que alfa1 baja de 0.75 y de 0.50 (3 puntos consecutivos por debajo, tras estar 0.02 por encima), emparejados entre reloj y referencia: diferencia de tiempo y de FC en el cruce.
 6. **Criterios de aceptación** (sección 8) con PASS / FAIL / N/A y la frase de que pasar no valida la fisiología.
 
-## 7b. Experimento (h): Edge en bicicleta (versión beta `beta/edge-bike`)
+## 7b. Experimento (h): Edge en bicicleta (versión 1.1.0)
 
-Nada de esto se ha probado en un Edge físico; el simulador solo demuestra que
-compila, que los cálculos son correctos y que las pantallas se dibujan. Una
-salida con un Edge 540 y banda de pecho (o 540 + 840 si hay dos) cierra lo
-siguiente. Anota el modelo y el firmware del Edge.
+Hay una salida real en un Edge 540 (firmware 31.76, potenciómetro Favero, 50
+min en interior, 3 x 10' SST; resultados en `docs/EDGE_BIKE.md`). Es una sola
+salida en un solo dispositivo: el simulador solo demuestra que compila, que los
+cálculos son correctos y que las pantallas se dibujan, y quedan abiertos, por
+ejemplo, la coexistencia ANT+ con el emparejamiento nativo del Edge y la
+comparación con ECG o Kubios. Otra salida con un Edge y banda de pecho (o 540 +
+840 si hay dos) cierra lo siguiente. Anota el modelo y el firmware del Edge.
 
 1. **Perfil.** Con `Modo de métricas = Auto`, ¿muestra el campo el juego de
    bici en el perfil de ciclismo (y de e-bike) y el de carrera en el de correr?
@@ -348,11 +351,11 @@ Una carrera **pasa** si ningún criterio evaluado da FAIL y C0, C1 y C2 se pudie
 
 | Resultado | Se puede decir (ficha de la tienda, `README.md`, `CHANGELOG.md`) | No se puede decir |
 |---|---|---|
-| Sin datos reales o C0 falla | El texto beta actual: bit a bit con la referencia `float32`, 30 pruebas en el simulador, datos sintéticos; sin validar con ECG ni Kubios | cualquier frase de concordancia |
+| Sin datos reales o C0 falla | El texto actual: bit a bit con la referencia `float32`, 30 pruebas en el simulador, datos sintéticos; sin validar con ECG ni Kubios | cualquier frase de concordancia |
 | **Nivel B** | "En N carreras de un atleta, el alfa1 del reloj coincide con un cálculo offline en `float64` con los mismos latidos de la banda (sesgo X, límites de acuerdo +-Y)". Es una comprobación del cálculo con latidos reales | "validado", "exacto", "equivalente a Kubios", "validado con ECG" |
 | **Nivel C** | "En N sesiones de un atleta, alfa1 coincide con una reimplementación offline estilo Lipponen-Tarvainen sobre RR de ECG (sesgo X, límites +-Y); los cruces de 0.75 y 0.50 coinciden con una diferencia de FC de Z lpm". Beta con una sola persona | "equivalente a Kubios", "validado fisiológicamente", "de grado de investigación", "valida VT1/VT2" |
 | **Nivel D** | "Comparado con Kubios HRV (ECG) en N atletas: sesgo X, límites +-Y" | "estándar de oro", "diagnóstico" |
-| Cualquier criterio da FAIL | Se documenta cuál y en qué carrera (`CHANGELOG.md`), se mantiene el estado beta, y se corrige o se limita el rango de uso | nada que contradiga el FAIL |
+| Cualquier criterio da FAIL | Se documenta cuál y en qué carrera (`CHANGELOG.md`), se mantiene la redacción prudente de la ficha, y se corrige o se limita el rango de uso | nada que contradiga el FAIL |
 
 **Nunca**, con ninguna de estas cargas de prueba:
 
@@ -374,8 +377,8 @@ Una carrera **pasa** si ningún criterio evaluado da FAIL y C0, C1 y C2 se pudie
 
 - [ ] Rellenar las tablas de las secciones 1 a 6 y guardar `validacion/<fecha>-*/`.
 - [ ] Actualizar `docs/VALIDATION.md` (sección 7) y `README.md` ("Not verified") con cada punto cerrado, y `CHANGELOG.md`.
-- [ ] Revisar la ficha de la tienda (`store/description_en.txt`, `store/description_es.txt`, `docs/STORE_LISTING.md`) con la tabla de la sección 9 y regenerar las imágenes si cambia el texto.
-- [ ] Si el resultado permite pasar de beta a público (`store/UPLOAD_GUIDE.md`), hacerlo solo con la frase de la tabla que corresponda.
+- [ ] Revisar la ficha de la tienda (`store/<versión>/description_en.txt`, `store/<versión>/description_es.txt`, `docs/STORE_LISTING.md`) con la tabla de la sección 9 y regenerar las imágenes si cambia el texto.
+- [ ] Si el resultado permite reforzar la redacción de la ficha (`store/UPLOAD_GUIDE.md`), hacerlo solo con la frase de la tabla que corresponda.
 
 ## Anexo A. Ficha de sesión
 

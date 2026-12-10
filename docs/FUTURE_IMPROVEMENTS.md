@@ -50,7 +50,7 @@ Antes de añadir funciones nuevas, el mayor salto de valor está en cerrar las i
 3. **Modo pantalla completa (`Large`) ampliado (Distancia y Tiempo de vuelta en vivo):**
    - El ritmo medio de vuelta (`Lap avg pace`) y el `α1` de vuelta en la fila secundaria (`Lap 0.82`, cediendo sitio a la batería al conectar o si baja de `20 %`) ya están disponibles en v1.0.0; queda para v0.2 añadir distancia/tiempo de vuelta dedicados si se desea sustituir la vista actual.
 4. ~~**Flecha de tendencia:**~~ *(implementado en v1.0.0 junto al marcador de zona).*
-5. ~~**Soporte para ciclocomputadores Garmin Edge y Potencia (W):**~~ *(implementado en la beta 1.1: 16 productos Edge, potencia 3 s configurable, potencia de vuelta, FC, α1 de vuelta y α1 de los últimos N minutos; ver `docs/EDGE_BIKE.md`. Falta validarlo en un Edge real.)*
+5. ~~**Soporte para ciclocomputadores Garmin Edge y Potencia (W):**~~ *(implementado en la 1.1: 16 productos Edge, potencia 3 s configurable, potencia de vuelta, FC, α1 de vuelta y α1 de los últimos N minutos; ver `docs/EDGE_BIKE.md`. Probado en un Edge 540; faltan la coexistencia ANT+ con la FC nativa del Edge y el contraste con ECG o Kubios.)*
 6. **Optimización de RAM para relojes de 64 KB (e incluso 32 KB):**
    - Hoy el motor ocupa ~13,6 KB en Monkey C porque cada `Array<Float>` de 480 elementos paga sobrecarga por objeto (`5 bytes` + cabecera por celda).
    - **Dos mejoras directas:**

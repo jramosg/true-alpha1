@@ -1,8 +1,8 @@
-TrueAlpha1 (beta) brings live DFA α1 (Detrended Fluctuation Analysis short-term fractal scaling exponent, scales 4–16 over a 120 s window) to Garmin Edge bike computers and watches, with strict artifact handling, lap metrics that exclude the previous lap, threshold alerts that wait for stable readings, and full raw-RR logging in the FIT file.
+TrueAlpha1 brings live DFA α1 (Detrended Fluctuation Analysis short-term fractal scaling exponent, scales 4–16 over a 120 s window) to Garmin Edge bike computers and watches, with strict artifact handling, lap metrics that exclude the previous lap, threshold alerts that wait for stable readings, and full raw-RR logging in the FIT file.
 
-BETA: WHAT IS AND IS NOT VERIFIED
+WHAT IS AND IS NOT VERIFIED
 • Done: bit-exact with the project's float32 reference on 28 test vectors, a 10-minute stream, and segment 2 of a real Edge 540 3×10' SST ride with a Favero power meter (6,903 beats); 62 simulator unit tests including layout font-fit checks across Edge 530, 540, 1040, 1050 and watches.
-• Not done: ANT+ coexistence while the Edge natively pairs the HR strap; comparison against ECG or Kubios. Treat α1 as an experimental training aid, not a medical measurement. Testers: please report your Edge model, firmware and any error line.
+• Not done: ANT+ coexistence while the Edge natively pairs the HR strap; comparison against ECG or Kubios. Treat α1 as an experimental training aid, not a medical measurement. If you ride it on an Edge, please report your model, firmware and any error line.
 
 NEW: EDGE BIKE COCKPIT (profile cycling or e-bike; setting "Next to alpha1": Auto / Pace or speed / Bike)
 • Hero header: live α1 + zone/trend beside power (1, 3, 5, 10 or 30 s, default 3 s) — or heart rate automatically when no power meter is active.

@@ -1,8 +1,8 @@
-TrueAlpha1 (beta) trae DFA α1 en vivo (exponente de escala fractal de corto plazo, escalas 4–16 sobre una ventana de 120 s) a los ciclocomputadores Garmin Edge y a los relojes, con corrección estricta de artefactos, métricas de vuelta que excluyen la vuelta anterior, alertas de umbral que esperan lecturas estables y registro del RR crudo en el FIT.
+TrueAlpha1 trae DFA α1 en vivo (exponente de escala fractal de corto plazo, escalas 4–16 sobre una ventana de 120 s) a los ciclocomputadores Garmin Edge y a los relojes, con corrección estricta de artefactos, métricas de vuelta que excluyen la vuelta anterior, alertas de umbral que esperan lecturas estables y registro del RR crudo en el FIT.
 
-BETA: QUÉ ESTÁ Y QUÉ NO ESTÁ VERIFICADO
+QUÉ ESTÁ Y QUÉ NO ESTÁ VERIFICADO
 • Hecho: coincide bit a bit con la referencia float32 del proyecto en 28 vectores, un flujo de 10 minutos y el tramo 2 de una sesión real en Edge 540 (3×10' SST con potenciómetro Favero, 6.903 latidos); 62 pruebas unitarias en el simulador, incluida la verificación de fuentes en Edge 530, 540, 1040, 1050 y relojes.
-• No hecho: coexistencia ANT+ mientras el Edge empareja nativamente la banda; comparación con ECG o Kubios. Usa el α1 como ayuda experimental de entrenamiento, no como medición médica. Testers: indica tu modelo de Edge, el firmware y cualquier línea de error.
+• No hecho: coexistencia ANT+ mientras el Edge empareja nativamente la banda; comparación con ECG o Kubios. Usa el α1 como ayuda experimental de entrenamiento, no como medición médica. Si lo usas en un Edge, indica tu modelo, el firmware y cualquier línea de error.
 
 NUEVO: PANEL DE BICI PARA EDGE (perfil ciclismo o e-bike; ajuste "Junto a alpha1": Auto / Ritmo o velocidad / Bici)
 • Cabecera principal: α1 y zona/tendencia junto a la potencia (1, 3, 5, 10 o 30 s, 3 s por defecto) — o frecuencia cardíaca automáticamente si no hay potenciómetro.

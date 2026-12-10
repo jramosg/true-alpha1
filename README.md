@@ -9,14 +9,16 @@ window) from a chest strap, next to heart rate and pace, and writes both raw RR
 intervals (with per-beat artifact verdicts) and live alpha1 values to the FIT
 file for offline analysis.
 
-**Version 1.0.0, available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66); 1.1.0 is a beta that adds Edge bike computers (see [docs/EDGE_BIKE.md](docs/EDGE_BIKE.md)), not run on an Edge yet.** Tested end to end in the Connect IQ 9.3.0
+**Version 1.0.0 is available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66). The code here is 1.1.0, which adds Edge bike computers (see [docs/EDGE_BIKE.md](docs/EDGE_BIKE.md)); it was tested on a real Edge 540 and is not on the public listing yet.** Tested end to end in the Connect IQ 9.3.0
 simulator with the full validated DFA alpha1 pipeline (`source/Alpha1Engine.mc`
 ported from `research/dfa/SPEC.md`), bit-exact with the reference `float32`
 port across the 28 research test vectors (the short signal gap included) and a
 10-minute continuous stream.
-One real run exists (a fenix 7 Pro Solar, firmware 26.09, 47 minutes, chest
-strap): see "Evidence from a real run" below. It is a single run on a single
-watch, so most of the hardware questions remain open.
+Two kinds of real run exist: a fenix 7 Pro Solar (firmware 26.09, 47 minutes,
+chest strap; see "Evidence from a real run" below) and an Edge 540 (firmware
+31.76, 50 minutes indoors with a power meter; see
+[docs/EDGE_BIKE.md](docs/EDGE_BIKE.md)). Each is a single run on a single
+device, so most of the hardware questions remain open.
 
 ## What you see
 
@@ -144,8 +146,9 @@ FIT, and the FIT value for "no alpha1" (the FIT invalid value by default, or
 Same `.prg` route as for a watch, with an Edge product (`scripts/build.sh
 --release edge840`, then copy it to `GARMIN/Apps/` over USB). Add the field in
 the Edge's data screens of a cycling profile (*Activity Profiles > <profile> >
-Data Screens > Connect IQ > TrueAlpha1*). **Edge support is a beta: it builds
-and runs in the simulator but has not been run on a bike computer.**
+Data Screens > Connect IQ > TrueAlpha1*). It builds for 16 Edge
+products, runs in the simulator and was tested on an Edge 540
+(see [docs/EDGE_BIKE.md](docs/EDGE_BIKE.md)).
 
 ## FIT file
 
@@ -197,7 +200,7 @@ field at least 128 KB of heap (`scripts/gen_products.py` generates the list in
 `manifest.xml` from the SDK device files). Devices with less (for example
 fenix 6, Forerunner 245, Edge 130 and Edge 520, 32 KB) cannot run it, and
 neither can the API 3.1 and older Edges (520 Plus, 820, Explore, 1000).
-Handheld GPS units are out of scope. The Edge targets are a beta (see above).
+Handheld GPS units are out of scope. The Edge targets are listed above.
 
 ## Limitations & documentation
 
@@ -276,7 +279,9 @@ minutes, 10 laps of 1 km at about 5:00 to 5:40 /km, heart rate 115 to 139 bpm):
 Not verified (needs more runs, other straps or other tests):
 
 * ANT+ for the field while the watch also uses ANT+ for the same strap (the run
-  above had the watch on BLE), and the field over BLE.
+  above had the watch on BLE), and the field over BLE. On an Edge, the same
+  question for a strap that the bike computer itself has paired (the Edge 540
+  ride had no native heart rate in its FIT).
 * The `compute()` watchdog margin on hardware (the field was not killed during
   the run, but no per-phase time is recorded).
 * How Garmin Connect draws the FIT invalid value (needs one run with the new

@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-    <iq:application id="00000000-0000-4000-8000-000000000001"
+    <iq:application id="c8b8a0ad-347c-4cb0-8b65-25784a80362d"
                     type="datafield"
                     name="@Strings.AppName"
                     entry="Alpha1App"

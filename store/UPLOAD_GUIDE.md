@@ -2,7 +2,9 @@
 
 Ready-to-upload package for [Garmin Connect IQ Developer Portal](https://apps.garmin.com/en-US/developer/upload).
 
-> **Edge beta (1.1.0):** use [BETA_UPLOAD_GUIDE.md](BETA_UPLOAD_GUIDE.md) (Spanish) for the beta entry; this guide is for the public listing.
+> **Listing texts live in one folder per version** (`store/1.0.0/`, `store/1.1.0/`, ...), each with the description and what's new in English and Spanish plus a `PASTE_IN_PORTAL.txt` that gathers them for pasting. Images are shared and stay in `store/`. For the 1.1.0 (Edge) upload steps, see [1.1.0/UPLOAD_GUIDE.md](1.1.0/UPLOAD_GUIDE.md) (Spanish).
+>
+> **Adding a version:** copy the previous folder to `store/<version>/`, edit the four texts, run `python3 scripts/make_portal_paste.py <version>`; `tests/verify_project.py` checks that the manifest version has a folder, that the texts stay within the portal limits and that the paste file is current.
 >
 > The portal rejects the characters `<` and `>` in text fields. The texts in this folder no longer contain them (`tests/verify_project.py` checks it); if you pasted an older version of the public description with "< 3%" or "> 3 s" it was edited, so re-paste it only if you update that listing.
 
@@ -13,10 +15,9 @@ Ready-to-upload package for [Garmin Connect IQ Developer Portal](https://apps.ga
 Upload the compiled multi-device release package:
 - **File:** [bin/TrueAlpha1.iq](file:///Users/jon/sandbox/apps/true-alpha1/bin/TrueAlpha1.iq) (`5.2 MB`, 93 supported Garmin watches, EN + ES)
 
-> **Beta vs. Public Launch Note:**
-> Per [README.md](file:///Users/jon/sandbox/apps/true-alpha1/README.md), the engine and 30 unit tests are verified in the Connect IQ 9.3.0 simulator and on synthetic data, while real-watch ANT+/BLE reception and hardware timing have not yet been tested on a physical watch and chest strap, and nothing has been compared against ECG or Kubios.
-> - **Upload as Beta App** (check **Beta App** in the Garmin Developer Portal) and install it via Garmin Connect / Connect IQ on your own watch. Keep it Beta until the real-watch experiments (a) to (f) in [docs/REAL_WORLD_VALIDATION.md](file:///Users/jon/sandbox/apps/true-alpha1/docs/REAL_WORLD_VALIDATION.md) are done.
-> - **Before switching to public:** run the reference experiment (g) of that document and use only the store wording its outcome table allows. Until then the listing must not say that the output is validated, laboratory- or research-grade, equal to Kubios, or better than other fields.
+> **Wording note:**
+> Per [README.md](../README.md), the engine is verified in the Connect IQ simulator and on synthetic data, there is one real run on a fenix 7 Pro Solar and one on an Edge 540, and nothing has been compared against ECG or Kubios.
+> - Use only the store wording the outcome table of [docs/REAL_WORLD_VALIDATION.md](../docs/REAL_WORLD_VALIDATION.md) allows. Until the reference experiment (g) of that document is done, the listing must not say that the output is validated, laboratory- or research-grade, equal to Kubios, or better than other fields.
 
 ---
 
@@ -30,14 +31,17 @@ Upload the compiled multi-device release package:
 | **Category** | `Health & Fitness` / `Running` |
 | **Pricing** | `Free` |
 | **Supported Languages** | `English`, `Spanish` |
-| **Version** | `1.0.0` |
+| **Version** | the one in `manifest.xml` (currently `1.1.0`) |
 
 ### Descriptions & Release Notes (Plain Text — No Markdown)
-Garmin Connect IQ strips/ignores Markdown and enforces a **4,000-character limit** per field. Both descriptions are currently under the limit (check after any edit with `wc -m store/description_en.txt store/description_es.txt`) and keep the *Data Recording = Every Second* (Smart Recording) and pause `GAP` notes. Paste directly from these plain-text files:
-- **English Description:** [store/description_en.txt](file:///Users/jon/sandbox/apps/true-alpha1/store/description_en.txt)
-- **Spanish Description:** [store/description_es.txt](file:///Users/jon/sandbox/apps/true-alpha1/store/description_es.txt)
-- **English What's New:** [store/whats_new_en.txt](file:///Users/jon/sandbox/apps/true-alpha1/store/whats_new_en.txt)
-- **Spanish What's New:** [store/whats_new_es.txt](file:///Users/jon/sandbox/apps/true-alpha1/store/whats_new_es.txt)
+Garmin Connect IQ strips/ignores Markdown and enforces a **4,000-character limit** per field. The descriptions keep the *Data Recording = Every Second* (Smart Recording) and pause `GAP` notes. Paste from the folder of the version you upload (`tests/verify_project.py` checks the limit), either the four files or the single `PASTE_IN_PORTAL.txt`:
+- **English Description:** `store/<version>/description_en.txt`
+- **Spanish Description:** `store/<version>/description_es.txt`
+- **English What's New:** `store/<version>/whats_new_en.txt`
+- **Spanish What's New:** `store/<version>/whats_new_es.txt`
+- **All of them in portal order:** `store/<version>/PASTE_IN_PORTAL.txt`
+
+`store/1.0.0/` is what the public listing says today; it is kept as it is for the record.
 
 ---
 
@@ -56,13 +60,9 @@ Every image is opaque `RGB` (no alpha channel) and sized strictly below Garmin's
 | **Screen Image 4** (3 Adaptive Layouts) | [store/screen_4_adaptive_layouts.jpg](file:///Users/jon/sandbox/apps/true-alpha1/store/screen_4_adaptive_layouts.jpg) | `720 × 720 px` (JPG) | `150 KB` |
 | **Screen Image 5** (FIT Audit & Dual Radio) | [store/screen_5_fit_audit_dual_radio.jpg](file:///Users/jon/sandbox/apps/true-alpha1/store/screen_5_fit_audit_dual_radio.jpg) | `720 × 720 px` (JPG) | `150 KB` |
 
-### Edge beta listing texts
+### Edge (bike) screen images — from version 1.1.0
 
-For the separate beta entry (version 1.1.0) paste `store/beta_edge/description_en.txt`, `description_es.txt`, `whats_new_en.txt` and `whats_new_es.txt` instead of the public ones; they are under the 4,000-character limit and keep the beta / not-validated wording. The public 1.0.0 listing stays untouched.
-
-### Edge (bike) screen images — only for the Edge beta release
-
-Real Connect IQ simulator captures of the Edge 540 (replayed test data, not a ride), composed to 720 × 720 JPG by `scripts/render_edge_store_assets.py` from the raw captures in `store/edge/`. They show the bike set (power, lap power, lap α1, α1 over the last 3 min). Upload them as Screen Images 6 to 9 only together with the build that contains the bike set; the footnote on each image says it is a simulator capture. They are not real-device photos: replace them with captures from a real Edge once one has been tested.
+Real Connect IQ simulator captures of the Edge 540 (replayed test data, not a ride), composed to 720 × 720 JPG by `scripts/render_edge_store_assets.py` from the raw captures in `store/edge/`. They show the bike set (power, lap power, lap α1, α1 over the last 3 min). Upload them as Screen Images 6 to 9 only together with the build that contains the bike set; the footnote on each image says it is a simulator capture. They are not real-device photos: replace them with captures from the Edge 540 when you have them.
 
 | Portal Slot | File | Dimensions | Garmin Limit |
 |---|---|---|---|
@@ -92,4 +92,4 @@ python3 scripts/render_store_assets.py
 - [ ] "Bit-exact" is always tied to the float32 reference port (a code check), never to physiology.
 - [ ] No sentence promising the field "never" shows a wrong value (ectopics of 10-15 % are not detected; see `research/dfa/REPORT.md`).
 - [ ] No comparison with other fields or apps.
-- [ ] Beta status and "not yet validated against ECG or Kubios" stay visible until [docs/REAL_WORLD_VALIDATION.md](file:///Users/jon/sandbox/apps/true-alpha1/docs/REAL_WORLD_VALIDATION.md) has been completed and its outcome table allows stronger wording.
+- [ ] "Not yet validated against ECG or Kubios" stays visible until [docs/REAL_WORLD_VALIDATION.md](../docs/REAL_WORLD_VALIDATION.md) has been completed and its outcome table allows stronger wording.
