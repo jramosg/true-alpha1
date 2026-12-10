@@ -1,0 +1,26 @@
+TrueAlpha1 trae DFA α1 en vivo (exponente de escala fractal de corto plazo, escalas 4–16 sobre una ventana de 120 s) a los ciclocomputadores Garmin Edge y a los relojes, con corrección estricta de artefactos, métricas de vuelta que excluyen la vuelta anterior, alertas de umbral que esperan lecturas estables y registro del RR crudo en el FIT.
+
+QUÉ ESTÁ Y QUÉ NO ESTÁ VERIFICADO
+• Hecho: coincide bit a bit con la referencia float32 del proyecto en 28 vectores, un flujo de 10 minutos y el tramo 2 de una sesión real en Edge 540 (3×10' SST con potenciómetro Favero, 6.903 latidos); pruebas unitarias en el simulador, incluida la verificación de fuentes en Edge 530, 540, 1040, 1050, Explore 2, MTB y relojes.
+• No hecho: coexistencia ANT+ verificada en nuestros propios FIT mientras el Edge empareja nativamente la banda (un primer probador de la comunidad reportó operación ANT+ con ID fijo estable junto a BLE nativo al Edge); comparación con ECG o Kubios. Usa el α1 como ayuda experimental de entrenamiento, no como medición médica.
+
+PANEL DE BICI PARA EDGE (perfil ciclismo o e-bike; ajuste "Junto a alpha1": Auto / Ritmo o velocidad / Bici)
+• 8 celdas de igual tamaño (cuadrícula 4×2) sobre la gráfica de 10 minutos en modo 1 campo, con etiquetas compactas y dígitos numéricos grandes en cada celda:
+  - Fila 1: α1 en vivo (zona y tendencia o motivo) | Potencia (1, 3, 5, 10 o 30 s, 3 s por defecto) — o FC si no hay potenciómetro
+  - Fila 2: Frecuencia cardíaca | Potencia de vuelta (o Velocidad | Velocidad de vuelta sin potenciómetro)
+  - Fila 3: α1 de vuelta (descarta los primeros 120 s con cuenta atrás) | α1 móvil (1–10 min, 3 min por defecto)
+  - Fila 4: Artefactos (Art %, aviso ámbar/rojo) | Cadencia (RPM, o Bat % al conectar y en rojo al 20% o menos)
+• Gráfica de 10 minutos con escala dinámica (hasta 1.85 y punto vivo) y vista limpia de 6 celdas (3×2) en páginas de 2 campos.
+
+CÓMO FUNCIONA
+• Detrending Smoothness Priors (λ = 500) en el dispositivo, en 10 fases ligeras; la equivalencia con Kubios no está verificada.
+• Corrección causal de artefactos por mediana/MAD con puerta de calidad por debajo del 3%: α1 muestra "--" y el motivo con cuenta atrás (Calentando, Corte, Sin señal, Artefactos, FC baja, RR plano). La potencia sigue visible.
+• Marcador de transición brusca de FC (~) en acelerones, que inflan el α1 unos 2 minutos. Marca el valor; no lo corrige.
+• Flecha de tendencia y alertas de zona opcionales (vibración en relojes, tono audible en Edge) tras 3 evaluaciones estables, con histéresis.
+• RR por doble radio ANT+ y BLE con arbitraje automático.
+• 11 campos FIT: α1 por segundo, artefactos, transición, rr_ticks[6] crudo y veredictos rr_flag[6] por latido, métricas de sesión y de vuelta. El RR crudo exige Grabación de datos = Cada segundo.
+
+REQUISITOS Y LAB WEB
+• Banda de pecho con intervalos RR (Polar H10/H9, Garmin HRM-Pro); la FC óptica de muñeca no sirve. Si la banda está emparejada por BLE, desempareja o usa ANT+.
+• Calentamiento: unos 2 minutos para la primera ventana de 120 s. Ajustado para FC de 100–195 lpm.
+• Lab web (beta gratuita): analiza el .fit, con síntesis de FC desde RR si falta FC nativa, umbrales HRVT1/HRVT2 en lpm y en vatios (IC 95%), deriva por fatiga, potencia normalizada, tablas de vueltas y tendencias, en https://truealpha1.jonramos.dev

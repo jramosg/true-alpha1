@@ -1,0 +1,26 @@
+TrueAlpha1 brings live DFA α1 (Detrended Fluctuation Analysis short-term fractal scaling exponent, scales 4–16 over a 120 s window) to Garmin Edge bike computers and watches, with strict artifact handling, lap metrics that exclude the previous lap, threshold alerts that wait for stable readings, and full raw-RR logging in the FIT file.
+
+WHAT IS AND IS NOT VERIFIED
+• Done: bit-exact with the project's float32 reference on 28 test vectors, a 10-minute stream, and segment 2 of a real Edge 540 3×10' SST ride with a Favero power meter (6,903 beats); simulator unit tests including BufferedBitmap font-fit checks across Edge 530, 540, 1040, 1050, Explore 2, MTB and watches.
+• Not done: ANT+ coexistence in our own FIT logs while the Edge natively pairs the HR strap (first community tester reported stable ANT+ fixed-ID operation alongside native BLE Edge pairing); comparison against ECG or Kubios. Treat α1 as an experimental training aid, not a medical measurement.
+
+EDGE BIKE COCKPIT (profile cycling or e-bike; setting "Next to alpha1": Auto / Pace or speed / Bike)
+• 8 equal-size cells (4×2 grid) above the 10-minute sparkline in 1-Field mode, with compact labels and large numeric digits in every cell:
+  - Row 1: live α1 (with zone/trend or countdown reason) | Power (1, 3, 5, 10 or 30 s, default 3 s) — or HR without power meter
+  - Row 2: Heart rate | Lap power (or Speed | Lap speed without power meter)
+  - Row 3: Lap α1 (first 120 s discarded, live settle countdown) | Rolling α1 (1–10 min, default 3 min)
+  - Row 4: Artifacts (Art %, amber/red warning color) | Cadence (RPM, yielding to Batt % on connect or in red at 20% or below)
+• Dynamic 10-minute sparkline (auto-scales up to 1.85 with live endpoint dot) and clean 6-cell (3×2) view in 2-Field pages.
+
+HOW IT WORKS
+• Smoothness Priors detrending (λ = 500) on the device in 10 light phases; equivalence with Kubios not verified.
+• Causal median/MAD artifact correction with a quality gate under 3%: α1 shows "--" and the reason with countdown (Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR). Power stays visible.
+• Sharp HR-transition marker (~) for surges, which inflate α1 for about 2 minutes. It flags the value; it does not correct it.
+• Live trend arrow and optional zone alerts (vibration on watches, audible tone on Edge) after 3 stable evaluations, with hysteresis.
+• Dual-radio ANT+ and BLE RR with automatic arbitration.
+• 11 FIT developer fields: per-second α1, artifacts, transitional flag, raw rr_ticks[6] and per-beat rr_flag[6] verdicts, session and lap metrics. Raw RR needs Data Recording = Every Second.
+
+REQUIREMENTS & WEB LAB
+• Chest strap with RR intervals (Polar H10/H9, Garmin HRM-Pro); wrist optical HR cannot be used. If the strap is paired via BLE, unpair it or use ANT+.
+• Warm-up: about 2 minutes for the first 120 s window. Tuned for HR 100–195 bpm.
+• Web Lab (free beta): analyze the .fit, with HR synthesis from RR when native HR is missing, thresholds HRVT1/HRVT2 in bpm and in watts (95% CI), fatigue drift, normalized power, lap tables and trends, at https://truealpha1.jonramos.dev

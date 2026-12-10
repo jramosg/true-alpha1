@@ -1,0 +1,6 @@
+Versión 1.1.1 — Mejora del panel de 8 campos en Edge
+
+• Cuadrícula uniforme 4×2 (8 celdas de igual ancho y alto) en modo 1 campo para Edge sobre la gráfica dinámica de 10 minutos.
+• Orden intuitivo por columnas: Frecuencia Cardíaca directamente bajo α1, y Potencia de Vuelta directamente bajo Potencia 3 s (o Velocidad y Velocidad de Vuelta sin potenciómetro).
+• Etiquetas compactas (20% de altura) con unidades en la etiqueta (Art %, RPM, Bat %) para mostrar dígitos numéricos grandes en todas las celdas.
+• Vista limpia 3×2 (6 celdas) en páginas de 2 campos en Edge y retención de cadencia "0" al dejar de pedalear.

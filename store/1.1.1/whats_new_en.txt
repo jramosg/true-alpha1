@@ -1,0 +1,6 @@
+Version 1.1.1 — Edge 8-field cockpit refinement
+
+• Equal 4×2 grid (8 equal-width, equal-height cells) in Edge 1-Field mode above the dynamic 10-minute sparkline.
+• Intuitive column layout: Heart Rate placed directly under α1, and Lap Power directly under 3 s Power (or Speed and Lap Speed when riding without a power meter).
+• Compact labels (20% cell height) with units moved into labels (Art %, RPM, Batt %) so every cell renders large numeric digits.
+• Clean 3×2 (6-cell) layout in Edge 2-Field mode without squashing the sparkline, and cadence cell preserves "0" while coasting.

@@ -23,6 +23,8 @@ function makeTestBikeState(hasPwr as Boolean) as FieldState {
     st.sLabelHr = "HR";
     st.sLabelSpeed = "SPD";
     st.sUnitRpm = "rpm";
+    st.sUnitPct = "%";
+    st.sLabelCadence = "RPM";
     st.bike = true;
     st.hasPower = hasPwr;
     st.valid = true;
@@ -36,20 +38,39 @@ function makeTestBikeState(hasPwr as Boolean) as FieldState {
     st.wCaption = hasPwr ? "W 3s" : "bpm";
     st.lapAlpha1 = 1.02f;
     st.alphaAvg = 0.97f;
-    st.bikeCardLabels[0] = hasPwr ? "Lap W" : "SPD";
-    st.bikeCardVals[0] = hasPwr ? "208" : "31.4";
-    st.bikeCardColors[0] = 0;
-    st.bikeCardLabels[1] = hasPwr ? "HR" : "Art";
-    st.bikeCardVals[1] = hasPwr ? "140" : "0%";
-    st.bikeCardColors[1] = hasPwr ? 0 : 4;
-    st.bikeCardLabels[2] = "Lap A1";
-    st.bikeCardVals[2] = "1.02";
-    st.bikeCardColors[2] = 1;
-    st.bikeCardLabels[3] = "A1 3m";
-    st.bikeCardVals[3] = "0.97";
-    st.bikeCardColors[3] = 2;
-    st.bikeFooterLeft = "Art 0%";
-    st.bikeFooterRight = "95 rpm";
+    if (hasPwr) {
+        st.bikeCardLabels[0] = "W 3s";
+        st.bikeCardVals[0] = "207";
+        st.bikeCardColors[0] = 0;
+        st.bikeCardLabels[1] = "HR";
+        st.bikeCardVals[1] = "140";
+        st.bikeCardColors[1] = 0;
+        st.bikeCardLabels[2] = "Lap W";
+        st.bikeCardVals[2] = "208";
+        st.bikeCardColors[2] = 0;
+    } else {
+        st.bikeCardLabels[0] = "HR";
+        st.bikeCardVals[0] = "140";
+        st.bikeCardColors[0] = 0;
+        st.bikeCardLabels[1] = "km/h";
+        st.bikeCardVals[1] = "31.4";
+        st.bikeCardColors[1] = 0;
+        st.bikeCardLabels[2] = "Lap km/h";
+        st.bikeCardVals[2] = "30.2";
+        st.bikeCardColors[2] = 0;
+    }
+    st.bikeCardLabels[3] = "Lap A1";
+    st.bikeCardVals[3] = "1.02";
+    st.bikeCardColors[3] = 1;
+    st.bikeCardLabels[4] = "A1 3m";
+    st.bikeCardVals[4] = "0.97";
+    st.bikeCardColors[4] = 2;
+    st.bikeCardLabels[5] = "Art %";
+    st.bikeCardVals[5] = "0";
+    st.bikeCardColors[5] = 4;
+    st.bikeCardLabels[6] = "RPM";
+    st.bikeCardVals[6] = "95";
+    st.bikeCardColors[6] = 0;
     for (var i = 0; i < 40; i += 1) {
         st.pushSpark(0.80f + (i % 7) * 0.05f);
     }
@@ -69,21 +90,25 @@ function checkCardMetrics(logger as Test.Logger, t as Tally, dc as Graphics.Dc,
                           sw as Number, sh as Number,
                           isRound as Boolean) as Void {
     var minLh = dc.getFontHeight(Graphics.FONT_XTINY);
-    var c1H = isRound ? (sh * 42 / 100) / 2 : (sh * 38 / 100) / 2;
-    var c1Lh = c1H * 28 / 100;
+    var c1H = (sh * 78 / 100) / 4;
+    var c1Lh = c1H * 20 / 100;
     if (c1Lh < minLh) { c1Lh = minLh; }
+    if (c1Lh > c1H * 45 / 100) { c1Lh = c1H * 45 / 100; }
     var c1Vh = (c1H - c1Lh) * 98 / 100;
-    var c1W = (sw * 94 / 100 / 2) * 92 / 100;
-    var fCard1 = Layouts.fit(dc, "208", Layouts.NUM_FONTS, c1W, c1Vh);
-    var fCard1A = Layouts.fit(dc, "1.02", Layouts.NUM_FONTS, c1W, c1Vh);
-    var fHeroA1 = Layouts.fit(dc, "1.57", Layouts.NUM_FONTS,
-                              sw * 49 / 100, (sh * 30 / 100) * 64 / 100);
+    var c1W = (sw * 94 / 100 / 2) * 94 / 100;
+    var fCard1W = Layouts.fit(dc, "208", Layouts.NUM_FONTS, c1W, c1Vh);
+    var fCard1A = Layouts.fit(dc, "1.03", Layouts.NUM_FONTS, c1W, c1Vh);
+    var fCard1Rpm = Layouts.fit(dc, "95", Layouts.NUM_FONTS, c1W, c1Vh);
+    var fCard1Art = Layouts.fit(dc, "0", Layouts.NUM_FONTS, c1W, c1Vh);
 
-    var c2H = (sh / 2 - (sh / 2 * 39 / 100)) / 2;
-    var c2Lh = c2H * 28 / 100;
+    var c2H = (sh / 2) / 3;
+    var c2Lh = c2H * 20 / 100;
     if (c2Lh < minLh) { c2Lh = minLh; }
+    if (c2Lh > c2H * 45 / 100) { c2Lh = c2H * 45 / 100; }
     var c2Vh = (c2H - c2Lh) * 98 / 100;
     var fCard2 = Layouts.fit(dc, "208", Layouts.NUM_FONTS, c1W, c2Vh);
+    var sparkH = sh - 4 * c1H - 2;
+    var numMildH = dc.getFontHeight(Graphics.FONT_NUMBER_MILD);
 
     Harness.emit(logger, "A1UI|screen=" + sw + "x" + sh
         + "|xtiny=" + minLh
@@ -91,24 +116,77 @@ function checkCardMetrics(logger as Test.Logger, t as Tally, dc as Graphics.Dc,
         + "|small=" + dc.getFontHeight(Graphics.FONT_SMALL)
         + "|med=" + dc.getFontHeight(Graphics.FONT_MEDIUM)
         + "|large=" + dc.getFontHeight(Graphics.FONT_LARGE)
-        + "|nmild=" + dc.getFontHeight(Graphics.FONT_NUMBER_MILD)
+        + "|nmild=" + numMildH
         + "|nmed=" + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM)
         + "|nhot=" + dc.getFontHeight(Graphics.FONT_NUMBER_HOT)
-        + "|card1_208=" + dc.getFontHeight(fCard1)
-        + "(w=" + dc.getTextWidthInPixels("208", fCard1) + "/" + c1W + ")"
-        + "|card1_102=" + dc.getFontHeight(fCard1A)
+        + "|c1H=" + c1H + "|c1Lh=" + c1Lh + "|c1Vh=" + c1Vh
+        + "|card1_208=" + dc.getFontHeight(fCard1W)
+        + "(w=" + dc.getTextWidthInPixels("208", fCard1W) + "/" + c1W + ")"
+        + "|card1_103=" + dc.getFontHeight(fCard1A)
+        + "|card1_95=" + dc.getFontHeight(fCard1Rpm)
+        + "|card1_0=" + dc.getFontHeight(fCard1Art)
         + "|card2_208=" + dc.getFontHeight(fCard2)
-        + "|heroA1=" + dc.getFontHeight(fHeroA1));
+        + "|sparkH=" + sparkH);
 
-    t.checks += 1;
-    if (!isRound && dc.getFontHeight(fCard1) <= minLh) {
-        t.bad("1-Field center card font not larger than XTINY");
+    if (!isRound) {
+        var samples = ["208", "1.03", "95", "0"] as Array<String>;
+        var fonts = [fCard1W, fCard1A, fCard1Rpm, fCard1Art]
+            as Array<Graphics.FontType>;
+        for (var i = 0; i < samples.size(); i += 1) {
+            t.checks += 1;
+            if (dc.getFontHeight(fonts[i]) < numMildH) {
+                t.bad("1-Field cell '" + samples[i]
+                      + "' below FONT_NUMBER_MILD");
+            }
+            t.checks += 1;
+            if (dc.getTextWidthInPixels(samples[i], fonts[i]) > c1W
+                    || dc.getFontHeight(fonts[i]) > c1Vh) {
+                t.bad("1-Field cell '" + samples[i] + "' overflows box");
+            }
+        }
+        t.checks += 1;
+        if (sparkH < 3 * minLh) {
+            t.bad("1-Field sparkline too short for VT1/VT2 labels");
+        }
     }
-    t.checks += 1;
-    if (dc.getTextWidthInPixels("208", fCard1) > c1W
-            || dc.getFontHeight(fCard1) > c1Vh) {
-        t.bad("1-Field center card overflows box");
-    }
+}
+
+function makeTestStates() as Array<FieldState> {
+    var stPwr = makeTestBikeState(true);
+    var stNoPwr = makeTestBikeState(false);
+    var stArt = makeTestBikeState(true);
+    stArt.artifactPct = 4.2f;
+    stArt.bikeCardVals[5] = "4";
+    stArt.bikeCardColors[5] = 4;
+    var stBat = makeTestBikeState(true);
+    stBat.bikeCardLabels[6] = "Batt %";
+    stBat.bikeCardVals[6] = "15";
+    stBat.bikeCardColors[6] = 5;
+    var stWarm = makeTestBikeState(true);
+    stWarm.valid = false;
+    stWarm.alphaText = "--";
+    stWarm.statusText = "Warm-up 75s";
+    return [stPwr, stNoPwr, stArt, stBat, stWarm] as Array<FieldState>;
+}
+
+(:test)
+function t_layout_helpers(logger as Test.Logger) as Boolean {
+    var t = new Tally();
+    var st = makeTestBikeState(true);
+    t.num("isNumeric 0", Layouts.isNumericValue("0") ? 1 : 0, 1);
+    t.num("isNumeric 95", Layouts.isNumericValue("95") ? 1 : 0, 1);
+    t.num("isNumeric 1.03", Layouts.isNumericValue("1.03") ? 1 : 0, 1);
+    t.num("isNumeric 208", Layouts.isNumericValue("208") ? 1 : 0, 1);
+    t.num("isNumeric --", Layouts.isNumericValue("--") ? 1 : 0, 0);
+    t.num("isNumeric 45s", Layouts.isNumericValue("45s") ? 1 : 0, 0);
+    t.num("isNumeric 0%", Layouts.isNumericValue("0%") ? 1 : 0, 0);
+    t.num("cardInk 5 light red",
+          Layouts.cardInk(st, 5, Graphics.COLOR_BLACK, true),
+          Layouts.red(true));
+    t.num("cardInk 5 dark red",
+          Layouts.cardInk(st, 5, Graphics.COLOR_WHITE, false),
+          Layouts.red(false));
+    return t.report("layout_helpers", logger);
 }
 
 (:test)
@@ -125,12 +203,7 @@ function t_layouts_render_and_fonts(logger as Test.Logger) as Boolean {
         [sw, sh / 4],
         [sw / 2, sh / 5]
     ] as Array<Array<Number> >;
-    var stPwr = makeTestBikeState(true);
-    var stNoPwr = makeTestBikeState(false);
-    var stWarm = makeTestBikeState(true);
-    stWarm.valid = false;
-    stWarm.alphaText = "--";
-    stWarm.statusText = "Warm-up 75s";
+    var states = makeTestStates();
 
     for (var i = 0; i < slots.size(); i += 1) {
         var bmp = makeBmpDc(slots[i][0], slots[i][1]);
@@ -138,10 +211,10 @@ function t_layouts_render_and_fonts(logger as Test.Logger) as Boolean {
         if (i == 0) {
             checkCardMetrics(logger, t, dc, sw, sh, isRound);
         }
-        Layouts.draw(dc, stPwr, Graphics.COLOR_WHITE, 0);
-        Layouts.draw(dc, stPwr, Graphics.COLOR_BLACK, 0);
-        Layouts.draw(dc, stNoPwr, Graphics.COLOR_WHITE, 0);
-        Layouts.draw(dc, stWarm, Graphics.COLOR_WHITE, 0);
+        Layouts.draw(dc, states[0], Graphics.COLOR_BLACK, 0);
+        for (var j = 0; j < states.size(); j += 1) {
+            Layouts.draw(dc, states[j], Graphics.COLOR_WHITE, 0);
+        }
         t.checks += 1;
     }
     return t.report("layouts_render_and_fonts", logger);

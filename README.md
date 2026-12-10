@@ -9,7 +9,7 @@ window) from a chest strap, next to heart rate and pace, and writes both raw RR
 intervals (with per-beat artifact verdicts) and live alpha1 values to the FIT
 file for offline analysis.
 
-**Version 1.0.0 is available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66). The code here is 1.1.0, which adds Edge bike computers (see [docs/EDGE_BIKE.md](docs/EDGE_BIKE.md)); it was tested on a real Edge 540 and is not on the public listing yet.** Tested end to end in the Connect IQ 9.3.0
+**Version 1.1.0 is on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66); `1.1.1` on this branch refines the Edge 1-field cockpit (8 equal-size cells, intuitive column order, large numeric fonts for `Art %` and `RPM`) after first tester feedback — see [docs/EDGE_BIKE.md](docs/EDGE_BIKE.md).** Tested end to end in the Connect IQ 9.3.0
 simulator with the full validated DFA alpha1 pipeline (`source/Alpha1Engine.mc`
 ported from `research/dfa/SPEC.md`), bit-exact with the reference `float32`
 port across the 28 research test vectors (the short signal gap included) and a
@@ -40,15 +40,17 @@ instead of pace. `Pace / speed` and `Bike` force one or the other.
 
 | Cell | What it is |
 |------|------------|
-| `245 W` | power averaged over the last 1, 3 (default), 5, 10 or 30 s (setting) |
-| `Lap 231 W` | mean power of the current lap, zeros (coasting) included |
-| `152 bpm` | heart rate (strap, falling back to the device) |
-| `Lap A1 0.84` | alpha1 of the lap, first 120 s of each lap discarded |
-| `A1 3m 0.78` | alpha1 averaged over the last N minutes (setting, 1 to 10, default 3) |
-| `Art 1%` | artifacts in the window (or strap battery on connect / ≤ 20 %) |
+| `A1 AER` | live alpha1, coloured by zone, with zone + trend arrow (or reason) |
+| `W 3s` | power averaged over the last 1, 3 (default), 5, 10 or 30 s (or `HR` without power meter) |
+| `HR` | heart rate (strap, falling back to the device) — directly below alpha1 (`km/h` without power meter) |
+| `Lap W` | mean power of the current lap, zeros (coasting) included — directly below `W 3s` (`Lap km/h` without power meter) |
+| `Lap A1` | alpha1 of the lap, first 120 s of each lap discarded (with settle countdown) |
+| `A1 3m` | alpha1 averaged over the last N minutes (setting, 1 to 10, default 3) |
+| `Art %` | artifacts in the window (amber at 1.5 %, red at 3 %) |
+| `RPM` | cadence in rpm (shows `Batt %` on connect or in red at 20 % or below) |
 
-Cells are filled in that order, two per row (one per row in a narrow slot),
-as many rows as the slot is tall, so a small slot keeps the most useful ones.
+In Edge 1-Field mode these 8 cells sit in an equal-width, equal-height 4×2
+grid above the 10-minute sparkline; 2-Fields shows the top 3×2 (6 cells).
 The alpha1 cells are coloured by zone. The rolling alpha1 averages the valid,
 non-transitional evaluations (one every 10 s) of the window; each evaluation
 already looks back 120 s, so this is a smoother pacing aid, not a more

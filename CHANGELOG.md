@@ -3,6 +3,31 @@
 TrueAlpha1 is available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66). The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.1] - 2026-12-10
+
+Edge bike cockpit usability refinement following first Edge tester feedback:
+equal-sized 8-field 4x2 grid in 1-Field mode, intuitive column alignment, and
+large numeric digits for artifacts and cadence.
+
+### Changed
+- **8 equal-size fields in Edge 1-Field mode** (`Layouts.drawBikeL`, `putCard`,
+  `putAlphaCard`): replaced the asymmetric hero + 2x2 + cramped 8%-height footer
+  strip with a uniform 4-row x 2-column grid (78% of height) above the dynamic
+  10-minute sparkline (22% of height). Reduced label height from 28% to 20% of
+  cell height (floored at `FONT_XTINY`) and moved `%` / `RPM` units into the
+  labels (`Art %`, `RPM`, `Batt %`) so every cell's value uses `FONT_NUMBER_*`.
+- **Intuitive column order** (`Alpha1Field.refreshBike`): placed `HR` directly
+  below live `alpha1` and `Lap W` directly below `W 3s` (with power), or `km/h`
+  and `Lap km/h` below `alpha1` and `HR` (without a power meter).
+- **2-Fields Edge mode** (`h < 75%` of screen height): renders a clean 3x2 grid
+  of 6 equal cells (`alpha1` | `W 3s`, `HR` | `Lap W`, `Lap A1` | `A1 Nm`)
+  without squashing the sparkline. `putBikeMCards` uses the same ordered slots
+  (`0..3`) without duplicating the hero cell lookup.
+- **No-power speed cards and cadence retention**: without a power meter, the
+  second row displays instantaneous `km/h` (`mph`) and `Lap km/h` (`Lap mph`)
+  side by side; cadence cell retains `"0"` while coasting once a cadence sensor
+  has been seen in the activity (`_everCadence`).
+
 ## [1.1.0] - 2026-12-10
 
 Edge bike computers. Builds for 160 devices, passes 62 simulator unit tests (including
