@@ -1482,3 +1482,43 @@ function t_bike_alpha_window(logger as Test.Logger) as Boolean {
     t.near("reset", c.alphaAvg(now, 10000), -1.0f, 0.001f);
     return t.report("bike_alpha_window", logger);
 }
+
+(:test)
+function t_bike_ever_had_power(logger as Test.Logger) as Boolean {
+    var t = new Tally();
+    var b = new BikeMetrics();
+    t.num("initial everHadPower", b.everHadPower() ? 1 : 0, 0);
+    b.pushPower(null);
+    t.num("after null everHadPower", b.everHadPower() ? 1 : 0, 0);
+    b.pushPower(0);
+    t.num("after 0W everHadPower", b.everHadPower() ? 1 : 0, 1);
+    b.pushPower(null);
+    t.num("stays true after dropout", b.everHadPower() ? 1 : 0, 1);
+    b.reset();
+    t.num("resets to false", b.everHadPower() ? 1 : 0, 0);
+    b.pushPower(185);
+    t.num("after 185W everHadPower", b.everHadPower() ? 1 : 0, 1);
+    return t.report("bike_ever_had_power", logger);
+}
+
+(:test)
+function t_engine_warmup_remaining(logger as Test.Logger) as Boolean {
+    var t = new Tally();
+    var e = new Alpha1Engine();
+    t.num("initial warmup", e.getWarmupRemainingSec(), 120);
+    for (var i = 0; i < 60; i += 1) {
+        e.addBeat(500.0f);
+    }
+    var rem = e.getWarmupRemainingSec();
+    t.checks += 1;
+    if (rem <= 60 || rem >= 120) {
+        t.bad("expected 60 < rem < 120 after 60x500ms, got " + rem);
+    }
+    for (var i = 0; i < 240; i += 1) {
+        e.addBeat(500.0f);
+    }
+    t.num("full window warmup", e.getWarmupRemainingSec(), 0);
+    e.markGap(-1);
+    t.num("after hard gap warmup", e.getWarmupRemainingSec(), 120);
+    return t.report("engine_warmup_remaining", logger);
+}

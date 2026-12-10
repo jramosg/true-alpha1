@@ -1,26 +1,24 @@
 TrueAlpha1 (beta) brings live DFA α1 (Detrended Fluctuation Analysis short-term fractal scaling exponent, scales 4–16 over a 120 s window) to Garmin Edge bike computers and watches, with strict artifact handling, lap metrics that exclude the previous lap, threshold alerts that wait for stable readings, and full raw-RR logging in the FIT file.
 
 BETA: WHAT IS AND IS NOT VERIFIED
-• Done: bit-exact with the project's float32 reference on 28 test vectors and a 10-minute stream; 59 simulator unit tests; synthetic RR and power data; the bike screens drawn in the Edge 540 and 840 simulators.
-• Not done: a ride on a physical Edge with a chest strap and a power meter; ANT+/BLE reception next to the Edge's own sensor handling; comparison against ECG or Kubios. Treat α1 as an experimental training aid, not a medical measurement. Testers: please report your Edge model, firmware and any error line.
+• Done: bit-exact with the project's float32 reference on 28 test vectors, a 10-minute stream, and segment 2 of a real Edge 540 3×10' SST ride with a Favero power meter (6,903 beats); 62 simulator unit tests including layout font-fit checks across Edge 530, 540, 1040, 1050 and watches.
+• Not done: ANT+ coexistence while the Edge natively pairs the HR strap; comparison against ECG or Kubios. Treat α1 as an experimental training aid, not a medical measurement. Testers: please report your Edge model, firmware and any error line.
 
-NEW: EDGE BIKE SET (profile cycling or e-bike; setting "Next to alpha1": Auto / Pace or speed / Bike)
-• Power averaged over 1, 3, 5, 10 or 30 s (default 3 s).
-• Lap power (timer-on seconds, coasting counts, like the head unit's lap average).
-• Heart rate.
-• Lap α1: the first 120 s of each lap are left out, so the previous lap does not pollute it.
-• α1 averaged over the last 1–10 minutes (default 3; needs three evaluations). It smooths the reading for pacing; it is not a more accurate α1.
-• Artifact % or strap battery. Shown by priority and by the room in each data field; 1 to 6 fields per page.
+NEW: EDGE BIKE COCKPIT (profile cycling or e-bike; setting "Next to alpha1": Auto / Pace or speed / Bike)
+• Hero header: live α1 + zone/trend beside power (1, 3, 5, 10 or 30 s, default 3 s) — or heart rate automatically when no power meter is active.
+• Large 2×2 center metric cards: Lap power (or Speed), Heart rate (or Art %), Lap α1 (first 120 s left out, with live settle countdown), and Rolling α1 (1–10 min, default 3 min).
+• Footer strip (1-Field): Artifact % with amber/red warning color and Cadence (or low-battery warning in red at 20% or below).
+• Dynamic 10-minute sparkline (auto-scales above 1.25 up to 1.85 with live endpoint dot) and clean 2-Field Hero + 2×2 view.
 
 HOW IT WORKS
 • Smoothness Priors detrending (λ = 500) on the device in 10 light phases; equivalence with Kubios not verified.
-• Causal median/MAD artifact correction with a quality gate under 3%: α1 shows "--" and the reason (Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR). The power stays visible.
+• Causal median/MAD artifact correction with a quality gate under 3%: α1 shows "--" and the reason with countdown (Warm-up, Gap, No signal, Artifacts, Low HR, Flat RR). Power stays visible.
 • Sharp HR-transition marker (~) for surges, which inflate α1 for about 2 minutes. It flags the value; it does not correct it.
-• Live trend arrow and optional vibration alerts (Off / Below VT1 / Below VT1 and VT2) after 3 stable evaluations, with hysteresis.
-• Dual-radio ANT+ and BLE RR with automatic arbitration. Not yet tested inside a data field on a real device.
+• Live trend arrow and optional zone alerts (vibration on watches, audible tone on Edge) after 3 stable evaluations, with hysteresis.
+• Dual-radio ANT+ and BLE RR with automatic arbitration.
 • 11 FIT developer fields: per-second α1, artifacts, transitional flag, raw rr_ticks[6] and per-beat rr_flag[6] verdicts, session and lap metrics. Raw RR needs Data Recording = Every Second.
 
 REQUIREMENTS & WEB LAB
 • Chest strap with RR intervals (Polar H10/H9, Garmin HRM-Pro); wrist optical HR cannot be used. If the strap is paired via BLE, unpair it or use ANT+.
 • Warm-up: about 2 minutes for the first 120 s window. Tuned for HR 100–195 bpm.
-• Web Lab (free beta): analyze the .fit, with thresholds HRVT1/HRVT2 in bpm and in watts (95% CI), normalized power, lap tables and trends, at https://truealpha1.jonramos.dev
+• Web Lab (free beta): analyze the .fit, with HR synthesis from RR when native HR is missing, thresholds HRVT1/HRVT2 in bpm and in watts (95% CI), fatigue drift, normalized power, lap tables and trends, at https://truealpha1.jonramos.dev

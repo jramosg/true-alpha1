@@ -203,6 +203,10 @@ class Alpha1Field extends WatchUi.DataField {
         s.sWatt = WatchUi.loadResource(Rez.Strings.UnitWatt) as String;
         s.sAlphaShort = WatchUi.loadResource(Rez.Strings.LabelAlpha1Short)
             as String;
+        s.sLabelHr = WatchUi.loadResource(Rez.Strings.LabelHr) as String;
+        s.sLabelSpeed = WatchUi.loadResource(Rez.Strings.LabelSpeedShort)
+            as String;
+        s.sUnitRpm = WatchUi.loadResource(Rez.Strings.UnitRpm) as String;
         s.statusText = s.sSearching;
     }
 
@@ -251,6 +255,9 @@ class Alpha1Field extends WatchUi.DataField {
             _seconds += 1;
             if (!_started) {
                 _started = true;
+                if (info.timerTime != null && (info.timerTime as Number) > 2000) {
+                    _feed.markBreak();
+                }
                 startSensors();
             }
             _sensors.tick();
@@ -359,11 +366,22 @@ class Alpha1Field extends WatchUi.DataField {
         return sum / _lapEndCount.toFloat();
     }
 
-    private function triggerVibe(profiles as Array<Attention.VibeProfile>)
-            as Void {
+    private function triggerAlert(isVt2 as Boolean) as Void {
         if (Attention has :vibrate) {
             try {
-                Attention.vibrate(profiles);
+                if (isVt2) {
+                    Attention.vibrate([new Attention.VibeProfile(75, 250),
+                                       new Attention.VibeProfile(0, 120),
+                                       new Attention.VibeProfile(100, 350)]);
+                } else {
+                    Attention.vibrate([new Attention.VibeProfile(60, 300)]);
+                }
+            } catch (ex) {
+            }
+        } else if (Attention has :playTone) {
+            try {
+                Attention.playTone(
+                    isVt2 ? Attention.TONE_ALERT_HI : Attention.TONE_ALERT_LO);
             } catch (ex) {
             }
         }
@@ -392,14 +410,12 @@ class Alpha1Field extends WatchUi.DataField {
         }
         if (_cfg.alertMode == AlertMode.VT1_VT2 && _vt2Armed
                 && _vt2BelowRun >= Limits.ALERT_CONSEC) {
-            triggerVibe([new Attention.VibeProfile(75, 250),
-                         new Attention.VibeProfile(0, 120),
-                         new Attention.VibeProfile(100, 350)]);
+            triggerAlert(true);
             _vt2Armed = false;
             _vt1Armed = false;
             _lastAlertSec = _seconds;
         } else if (_vt1Armed && _vt1BelowRun >= Limits.ALERT_CONSEC) {
-            triggerVibe([new Attention.VibeProfile(60, 300)]);
+            triggerAlert(false);
             _vt1Armed = false;
             _lastAlertSec = _seconds;
         }
@@ -478,7 +494,7 @@ class Alpha1Field extends WatchUi.DataField {
         }
 
         if (st.bike) {
-            refreshBike();
+            refreshBike(info);
         }
 
         if (_seconds % SPARK_EVERY_S == 0) {
@@ -494,19 +510,84 @@ class Alpha1Field extends WatchUi.DataField {
         return (a >= 0.0f) ? a.format("%.2f") : "--";
     }
 
-    // The bike set, as the texts the layouts draw (FieldState.cells): power
-    // averaged over the chosen seconds, the lap's power, heart rate, the
-    // lap's alpha1 (first LAP_SETTLE_S discarded) and alpha1 averaged over
-    // the last N minutes.
-    private function refreshBike() as Void {
+    // The bike set, as the texts the layouts draw (FieldState.cells and
+    // bikeCard*): power averaged over the chosen seconds, lap power, heart
+    // rate, lap alpha1 (first LAP_SETTLE_S discarded), rolling alpha1 of the
+    // last N minutes, and footer diagnostics (artifacts, cadence / battery).
+    private function refreshBike(info as Activity.Info) as Void {
         var st = _st;
-        st.wText = wattsText(_bike.power(_cfg.powerAvgS));
-        st.wCaption = (_cfg.powerAvgS > 1)
-            ? st.sWatt + " " + _cfg.powerAvgS + "s" : st.sWatt;
+        st.hasPower = _bike.everHadPower();
         st.lapAlpha1 = (_lapCount > 0)
             ? _lapSum / _lapCount.toFloat() : -1.0f;
         st.alphaAvg = _bike.alphaAvg(_seconds, _cfg.alphaAvgMin * 60);
-        st.cells[0] = st.wText + " " + st.sWatt;
+
+        var lapA1Val = "--";
+        var lapA1Color = 3;
+        if (st.lapAlpha1 >= 0.0f) {
+            lapA1Val = st.lapAlpha1.format("%.2f");
+            lapA1Color = 1;
+        } else if (isTimerOn(info) && _lapSec > 0
+                && _lapSec < Limits.LAP_SETTLE_S) {
+            lapA1Val = (Limits.LAP_SETTLE_S - _lapSec) + "s";
+            lapA1Color = 3;
+        }
+
+        if (st.hasPower) {
+            st.wText = wattsText(_bike.power(_cfg.powerAvgS));
+            st.wCaption = (_cfg.powerAvgS > 1)
+                ? st.sWatt + " " + _cfg.powerAvgS + "s" : st.sWatt;
+            var lapWVal = wattsText(_bike.lapPower());
+            st.bikeCardLabels[0] = st.sLap + " " + st.sWatt;
+            st.bikeCardVals[0] = lapWVal;
+            st.bikeCardColors[0] = lapWVal.equals("--") ? 3 : 0;
+            st.bikeCardLabels[1] = st.sLabelHr;
+            st.bikeCardVals[1] = st.hrText;
+            st.bikeCardColors[1] = st.hrText.equals("--") ? 3 : 0;
+        } else {
+            st.wText = st.hrText;
+            st.wCaption = st.sUnitBpm;
+            var spd = speedOf(info);
+            var mile = (System.getDeviceSettings().paceUnits
+                        == System.UNIT_STATUTE);
+            var spdVal = (spd != null)
+                ? (spd * (mile ? 2.236936f : 3.6f)).format("%.1f") : "--";
+            st.bikeCardLabels[0] = st.sLabelSpeed;
+            st.bikeCardVals[0] = spdVal;
+            st.bikeCardColors[0] = spdVal.equals("--") ? 3 : 0;
+            var artVal = (_engine.getWindowBeats() >= Limits.ART_DISPLAY_MIN)
+                ? st.artifactPct.format("%.0f") + "%" : "--";
+            st.bikeCardLabels[1] = st.sArtifacts;
+            st.bikeCardVals[1] = artVal;
+            st.bikeCardColors[1] = artVal.equals("--") ? 3 : 4;
+        }
+
+        st.bikeCardLabels[2] = st.sLap + " " + st.sAlphaShort;
+        st.bikeCardVals[2] = lapA1Val;
+        st.bikeCardColors[2] = lapA1Color;
+
+        st.bikeCardLabels[3] = st.sAlphaShort + " " + _cfg.alphaAvgMin + "m";
+        st.bikeCardVals[3] = alphaOrDash(st.alphaAvg);
+        st.bikeCardColors[3] = (st.alphaAvg >= 0.0f) ? 2 : 3;
+
+        var bat = _sensors.getBattery();
+        var batLow = (bat >= 0 && bat <= 20);
+        var showBat = batLow
+            || (bat >= 0 && _firstBeatSec >= 0
+                && (_seconds - _firstBeatSec) <= 30);
+        st.bikeFooterBatLow = batLow;
+        var cad = cadenceOf(info);
+        st.cadenceText = (cad != null && cad > 0)
+            ? cad.toString() + " " + st.sUnitRpm : "";
+        st.bikeFooterLeft = st.artifactText;
+        if (showBat) {
+            st.bikeFooterRight = st.batteryText;
+        } else {
+            st.bikeFooterRight = (st.cadenceText.length() > 0)
+                ? st.cadenceText : st.batteryText;
+        }
+
+        // Legacy cells array kept in sync for compact fallbacks.
+        st.cells[0] = st.wText + " " + (st.hasPower ? st.sWatt : st.sUnitBpm);
         st.cells[1] = st.sLap + " " + wattsText(_bike.lapPower()) + " "
             + st.sWatt;
         st.cells[2] = st.hrText + " " + st.sUnitBpm;
@@ -514,8 +595,8 @@ class Alpha1Field extends WatchUi.DataField {
             + alphaOrDash(st.lapAlpha1);
         st.cells[4] = st.sAlphaShort + " " + _cfg.alphaAvgMin + "m "
             + alphaOrDash(st.alphaAvg);
-        st.cells[5] = (st.artifactText.length() > 0)
-            ? st.artifactText : st.batteryText;
+        st.cells[5] = showBat ? st.batteryText
+            : ((st.artifactText.length() > 0) ? st.artifactText : st.batteryText);
     }
 
     // The reason shown instead of the value (alpha1 is "--" then).
@@ -541,7 +622,9 @@ class Alpha1Field extends WatchUi.DataField {
         if (reason == Alpha1Reason.DEGENERATE) {
             return st.sFlat;
         }
-        return _engine.isAfterGap() ? st.sGap : st.sWarmup;
+        var rem = _engine.getWarmupRemainingSec();
+        var base = _engine.isAfterGap() ? st.sGap : st.sWarmup;
+        return (rem > 0) ? (base + " " + rem + "s") : base;
     }
 
     // Pace (or speed, or lap average pace) in the watch's pace units.
@@ -661,6 +744,17 @@ class Alpha1Field extends WatchUi.DataField {
     (:release)
     private function powerOf(info as Activity.Info) as Number? {
         return info.currentPower;
+    }
+
+    (:debug)
+    private function cadenceOf(info as Activity.Info) as Number? {
+        var r = _replay;
+        return (r != null) ? r.cadence() : info.currentCadence;
+    }
+
+    (:release)
+    private function cadenceOf(info as Activity.Info) as Number? {
+        return info.currentCadence;
     }
 
     (:debug)

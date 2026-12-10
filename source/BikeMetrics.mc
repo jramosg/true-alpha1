@@ -18,6 +18,7 @@ class BikeMetrics {
     private var _pw as Array<Number> = new [Limits.POWER_BUF] as Array<Number>;
     private var _pwHead as Number = 0;   // slot of the oldest sample
     private var _pwCount as Number = 0;
+    private var _everPower as Boolean = false;
 
     private var _lapSum as Number = 0;
     private var _lapCount as Number = 0;
@@ -44,6 +45,7 @@ class BikeMetrics {
         }
         _pwHead = 0;
         _pwCount = 0;
+        _everPower = false;
         _aHead = 0;
         _aCount = 0;
         lapReset();
@@ -57,6 +59,9 @@ class BikeMetrics {
     // Once per second. null = no power this second (no meter, dropout).
     public function pushPower(p as Number?) as Void {
         var v = (p != null && p >= 0) ? p : MISSING;
+        if (v >= 0) {
+            _everPower = true;
+        }
         if (_pwCount < Limits.POWER_BUF) {
             _pw[(_pwHead + _pwCount) % Limits.POWER_BUF] = v;
             _pwCount += 1;
@@ -99,6 +104,11 @@ class BikeMetrics {
     public function hasPower() as Boolean {
         return _pwCount > 0
             && _pw[(_pwHead + _pwCount - 1) % Limits.POWER_BUF] >= 0;
+    }
+
+    // True once any valid power sample has been seen in this activity.
+    public function everHadPower() as Boolean {
+        return _everPower;
     }
 
     // Mean power of the lap so far, or -1 before the first sample.

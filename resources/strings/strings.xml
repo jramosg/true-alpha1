@@ -31,7 +31,9 @@
         <string id="UnitKmh">km/h</string>
         <string id="UnitMph">mph</string>
         <string id="UnitWatt">W</string>
+        <string id="UnitRpm">rpm</string>
         <string id="LabelAlpha1Short">A1</string>
+        <string id="LabelSpeedShort">SPD</string>
 
         <!-- FIT developer fields -->
         <string id="FitAlpha1Label">DFA alpha1</string>
@@ -68,7 +70,7 @@
         <string id="SetHrSource">Heart rate source</string>
         <string id="SetHrStrap">Strap (device if no strap)</string>
         <string id="SetHrWatch">Device (watch or bike computer)</string>
-        <string id="SetAlertMode">Zone alerts (vibration)</string>
+        <string id="SetAlertMode">Zone alerts (vibe / tone)</string>
         <string id="SetAlertOff">Off</string>
         <string id="SetAlertVt1">Below VT1</string>
         <string id="SetAlertVt1Vt2">Below VT1 and VT2</string>

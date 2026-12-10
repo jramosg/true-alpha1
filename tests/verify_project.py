@@ -97,14 +97,21 @@ def check_manifest():
         return None
     a = app.attrib
     expect = {
-        # beta/edge-bike: the id of the earlier BETA app in the portal. The
-        # public listing (main) uses c8b8a0ad-347c-4cb0-8b65-25784a80362d.
-        "id": "14b10cb1-e3df-4541-b428-ea0ec54d87ff",
         "type": "datafield",
         "entry": "Alpha1App",
         "name": "@Strings.AppName",
         "launcherIcon": "@Drawables.LauncherIcon",
     }
+    app_id = a.get("id", "")
+    if (
+        not re.fullmatch(
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+            app_id,
+            re.IGNORECASE,
+        )
+        or app_id == "00000000-0000-0000-0000-000000000000"
+    ):
+        fail(f"manifest.xml: invalid id={app_id!r}")
     for k, v in expect.items():
         if a.get(k) != v:
             fail(f"manifest.xml: {k}={a.get(k)!r}, expected {v!r}")

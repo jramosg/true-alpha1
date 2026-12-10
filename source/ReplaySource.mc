@@ -106,6 +106,12 @@ class ReplaySource {
                 + ((_beatIdx % 7) - 3) * 2).toNumber();
     }
 
+    // Synthetic cadence (88..96 rpm) without touching the RR PRNG seed.
+    public function cadence() as Number {
+        return (88.0f + (speed() - 2.8f) * 5.0f
+                + ((_beatIdx % 5) - 2)).toNumber();
+    }
+
     private function noise() as Float {
         _seed = (_seed * 75 + 74) % 65537;
         return ((_seed % 2001) - 1000).toFloat() / 1000.0f;

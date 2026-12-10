@@ -3,31 +3,45 @@
 TrueAlpha1 is available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66). The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.1.0] - 2026-12-03
+## [1.1.0] - 2026-12-10
 
 Beta, Edge bike computers. Not on the public listing (1.0.0 stays as it is).
-Builds for 160 devices and passes the simulator unit tests; **not run on an
-Edge or with a power meter yet** (see docs/REAL_WORLD_VALIDATION.md,
-experiment h).
+Builds for 160 devices, passes 62 simulator unit tests (including
+`BufferedBitmap` font-fit checks across Edge 530/540/1040/1050 and watches),
+and was tested on a real Edge 540 (`3 x 10'` SST indoor ride with Favero
+power meter, `6 903` beats; ANT+ coexistence with native Edge HR pairing and
+ECG/Kubios agreement remain open — see `docs/EDGE_BIKE.md`).
 
 ### Added
 - 16 Edge bike computers as targets (530, 540, 550, 830, 840, 850, 1030,
   1030 Plus, 1030 Bontrager, 1040, 1050, 1060, Explore 2, Explore 3, Explore 3
   Plus, MTB), with launcher icons for their sizes.
-- Bike set, shown when the activity profile is cycling or e-bike (setting
-  *Next to alpha1*: Auto / Pace or speed / Bike): power averaged over 1, 3, 5,
-  10 or 30 s, lap power, heart rate, lap alpha1 and alpha1 averaged over the
-  last 1 to 10 minutes, as cells filled by priority and by the room the slot
-  has (`BikeMetrics`, `Layouts.drawBikeM`, `Layouts.putBikeGrid`; wide short
-  slots show alpha1 beside the power).
-- Unit tests for `BikeMetrics` (power ring and dropouts, lap power, rolling
-  alpha1 window and overflow).
-- Debug replay produces a synthetic power so the bike set has numbers in the
-  simulator.
+- Redesigned Edge / cycling cockpit (`Layouts.drawBikeL`, `putBikeCards`,
+  `drawBikeM`, `putBikeMCards`): hero `alpha1` + `power` (or `HR` if no power
+  meter is active), a 2x2 center grid of two-line large-digit cards (`Lap W`,
+  `HR`, `Lap A1` with 120 s settle countdown, `A1 Nm`), footer with `Art %`
+  (amber/red severity tinting) and cadence / strap battery (red `<= 20 %`), and
+  dynamic-range sparkline (`yMax` up to `1.85`, live endpoint dot).
+- 2-Fields (`50%` height) Edge layout uses Hero + 2x2 large cards across all
+  Edge resolutions (`h < 75%` of screen height); half-width small slots center
+  `alpha1` + zone instead of squeezing two numbers side-by-side.
+- Audible tone fallback (`Attention.playTone`) for VT1/VT2 alerts on Edge
+  computers without vibration hardware.
+- Warm-up / post-gap countdown (`Alpha1Engine.getWarmupRemainingSec()`),
+  `BikeMetrics.everHadPower()`, mid-ride field-reload `GAP` marker on
+  `timerTime > 2000`, and synthetic `ReplaySource.cadence()`.
+- Unit tests for `BikeMetrics`, `getWarmupRemainingSec()`, and `LayoutTests.mc`
+  (`t_layouts_render_and_fonts`) across 5 slot geometries.
 
-### Changed
-- *Heart rate source* says "Device (watch or bike computer)".
-- `scripts/gen_products.py` no longer excludes Edge devices.
+### Fixed
+- Eliminated a Monkey C VM `Stack Overflow Error` in `drawBikeM` / `drawBikeL`
+  discovered by `t_layouts_render_and_fonts` by deduplicating `putBikeMCards`,
+  splitting `drawBikeFooter` / `drawBikeLRound`, routing `draw()` directly to
+  `drawBikeL()`, and inlining `colorFor()`.
+- Fixed Run-mode `drawL()` row 2 so high-artifact tinting applies only to the
+  artifact label and not to lap/battery text.
+- *Heart rate source* says "Device (watch or bike computer)" and
+  `scripts/gen_products.py` no longer excludes Edge devices.
 
 ## [1.0.0] - 2026-12-03
 

@@ -1,9 +1,10 @@
 # Guía: subir la beta 1.1.0 (Edge) al portal de Connect IQ
 
-Esta guía es para **actualizar la app beta existente** (la del UUID
-`14b10cb1-e3df-4541-b428-ea0ec54d87ff`) con la versión 1.1.0, que añade los
-ciclocomputadores Edge. La ficha **pública** (1.0.0, UUID `c8b8a0ad-…`) no se
-toca. La guía general de la ficha está en `store/UPLOAD_GUIDE.md`.
+Esta guía es para **actualizar la app beta** con la versión 1.1.0, que añade los
+ciclocomputadores Edge, sin tocar la ficha **pública** (1.0.0). En el repo
+público `manifest.xml` lleva un `id` placeholder neutro (suficiente para pruebas
+locales por USB); pon tu UUID real solo en local al exportar el `.iq` y no lo
+subas al repo. La guía general está en `store/UPLOAD_GUIDE.md`.
 
 ## 0. Antes de nada: el archivo y la firma
 
@@ -22,8 +23,8 @@ orden:
 Si el portal los rechaza a los dos, la beta se firmó con otra clave (otro
 ordenador o una copia perdida). Entonces: o recuperas esa clave y vuelves a
 exportar (`CONNECTIQ_KEY=<clave.der> scripts/build.sh --export`), o subes la app
-como entrada **nueva** con otro UUID (hay que cambiar `id` en `manifest.xml` y
-en `tests/verify_project.py`).
+como entrada **nueva** con otro UUID (cambia `id` en local en `manifest.xml`
+antes de exportar, sin hacer commit de ese UUID).
 
 Después de una subida buena, **guarda esa clave** (copia fuera del repo): sin
 ella no se podrán subir más versiones.
@@ -103,9 +104,8 @@ firmware del Edge, el FIT, y si el modo Auto detectó la bici.
 
 - Rama `beta/edge-bike` en los dos repos (reloj y analizador), con PR en borrador
   hacia `main`.
-- **No hacer merge del PR del reloj tal cual**: la rama lleva el `id` de la beta
-  en `manifest.xml`; `main` debe conservar `c8b8a0ad-347c-4cb0-8b65-25784a80362d`
-  (ficha pública). Al fusionar, restaura ese `id` y la comprobación de
-  `tests/verify_project.py`.
+- El repo público conserva un `id` placeholder en `manifest.xml` (para instalar
+  por USB no hace falta el UUID del portal); cambia `id` solo en local al
+  exportar un `.iq` y no hagas commit de él.
 - El analizador no tiene ese problema: se puede fusionar cuando quieras que el
   Lab público muestre vatios, FTP y deriva por fatiga.

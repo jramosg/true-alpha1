@@ -1,6 +1,6 @@
 Version 1.1.0 — Beta: Edge bike computers
 
 • 16 Edge models added (530, 540, 550, 830, 840, 850, 1030, 1030 Plus, 1030 Bontrager, 1040, 1050, 1060, Explore 2, Explore 3, Explore 3 Plus, MTB).
-• Bike set on the cycling / e-bike profile: power (1–30 s, default 3 s), lap power, heart rate, lap α1 and α1 averaged over the last 1–10 min (default 3).
+• Redesigned Edge bike cockpit: large 2×2 center metric cards (Lap W, HR, Lap α1 with 120 s countdown, Rolling α1), footer with Art % and cadence/battery, dynamic sparkline up to 1.85, automatic HR/Speed fallback without power meter, and audible tone alerts on Edge.
 • New settings: Next to alpha1 (Auto / Pace or speed / Bike), Power averaging, Rolling alpha1 (last minutes).
-• Not yet run on a physical Edge or with a power meter. Testers welcome: please send the Edge model, firmware and the FIT of a ride.
+• Tested on an Edge 540 (3×10' SST indoor ride); ANT+ coexistence with native Edge HR pairing and ECG/Kubios comparison remain open.
