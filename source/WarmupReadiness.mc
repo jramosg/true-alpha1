@@ -29,6 +29,9 @@ class WarmupReadiness {
     private const DISPLAY_HOLD_S = 60;
     // Split-session cooldown: 6 hours (21600 s).
     public const SPLIT_COOLDOWN_S = 21600;
+    // Max slope for on-foot warm-up evaluations (6% = 0.06 rise/run).
+    private const MAX_RUN_GRADE = 0.06f;
+    private const MIN_GRADE_DIST_M = 15.0f;
 
     private var _mode as Number = ReadinessMode.AUTO;
     private var _labBaseA1 as Float = 0.0f;
@@ -51,6 +54,9 @@ class WarmupReadiness {
     private var _persisted as Boolean = false;
     private var _suppressed as Boolean = false;
     private var _lockSec as Number = -1;
+    // Previous evaluation altitude / distance for on-foot slope gating
+    private var _prevAlt as Float? = null;
+    private var _prevDist as Float = -1.0f;
 
     // Outputs
     private var _warmupA1 as Float = Limits.FIT_NONE;
@@ -110,6 +116,8 @@ class WarmupReadiness {
         _frozen = false;
         _persisted = false;
         _lockSec = -1;
+        _prevAlt = null;
+        _prevDist = -1.0f;
         _warmupA1 = Limits.FIT_NONE;
         _warmupHr = 0.0f;
         _score = Limits.FIT_NONE;
@@ -146,11 +154,38 @@ class WarmupReadiness {
     }
 
     // Feed one new Alpha1Engine evaluation while the activity timer is running.
+    // For on-foot activities (skipGradeCheck == false), skips evaluations on
+    // steep climbs/descents (|grade| > 6%) when altitude & distance are valid.
+    // Cycling with watts passes skipGradeCheck == true (watts include gravity).
     // Returns true on the exact evaluation that first locks the verdict.
     public function onEval(timerSec as Number, nowSec as Number,
                            alpha1 as Float, artPct as Float,
                            transitional as Boolean, hr as Number) as Boolean {
-        if (_mode == ReadinessMode.OFF || _frozen || _suppressed) {
+        return onEvalWithTerrain(timerSec, nowSec, alpha1, artPct,
+                                 transitional, hr, null, -1.0f, true);
+    }
+
+    public function onEvalWithTerrain(timerSec as Number, nowSec as Number,
+                                      alpha1 as Float, artPct as Float,
+                                      transitional as Boolean, hr as Number,
+                                      altM as Float?, distM as Float,
+                                      skipGradeCheck as Boolean) as Boolean {
+        var steep = false;
+        if (!skipGradeCheck && altM != null && distM >= 0.0f) {
+            var pa = _prevAlt;
+            if (pa != null && _prevDist >= 0.0f) {
+                var dd = distM - _prevDist;
+                if (dd >= MIN_GRADE_DIST_M) {
+                    var grade = (altM - pa).abs() / dd;
+                    if (grade > MAX_RUN_GRADE) {
+                        steep = true;
+                    }
+                }
+            }
+            _prevAlt = altM;
+            _prevDist = distM;
+        }
+        if (_mode == ReadinessMode.OFF || _frozen || _suppressed || steep) {
             return false;
         }
         if (timerSec > WIN_END_S) {

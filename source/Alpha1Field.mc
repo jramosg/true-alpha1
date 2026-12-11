@@ -480,9 +480,14 @@ class Alpha1Field extends WatchUi.DataField {
                 var wHr = info.currentHeartRate;
                 hrNow = (wHr != null) ? wHr : 0;
             }
-            var lockedNow = _readiness.onEval(
+            var altNow = (info.altitude != null)
+                ? (info.altitude as Float) : null;
+            var distNow = (info.elapsedDistance != null)
+                ? (info.elapsedDistance as Float) : -1.0f;
+            var skipGrade = _st.bike && _bike.everHadPower();
+            var lockedNow = _readiness.onEvalWithTerrain(
                 _timerSec, _seconds, a, _engine.getArtifactPct(),
-                _engine.isTransitional(), hrNow);
+                _engine.isTransitional(), hrNow, altNow, distNow, skipGrade);
             if (lockedNow) {
                 showReadinessAlert();
                 if (_cfg.alertMode != AlertMode.OFF) {

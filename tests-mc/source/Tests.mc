@@ -1573,5 +1573,16 @@ function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
     // Next day (24 h later) -> active again
     r2.setLastBaseTsForTest(1000000, 1086400);
     t.num("next day active", r2.isSuppressed() ? 1 : 0, 0);
+
+    // Steep running slope (> 6%) is skipped; cycling with watts is not skipped
+    var r3 = new WarmupReadiness();
+    r3.configure(cfg);
+    r3.setLastBaseTsForTest(0, 1000000);
+    for (var k = 0; k < 8; k += 1) {
+        var d = (k * 30).toFloat();
+        var alt = (k * 3.0f); // +10% climb
+        r3.onEvalWithTerrain(240 + k * 10, 240 + k * 10, 0.80f, 0.5f, false, 135, alt, d, false);
+    }
+    t.num("steep run climb skipped", r3.isLocked() ? 1 : 0, 0);
     return t.report("warmup_readiness_parity", logger);
 }
