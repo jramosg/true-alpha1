@@ -25,6 +25,7 @@ class Alpha1Field extends WatchUi.DataField {
     private var _feed as VerdictFeed = new VerdictFeed();
     private var _st as FieldState = new FieldState();
     private var _bike as BikeMetrics = new BikeMetrics();
+    private var _readiness as WarmupReadiness = new WarmupReadiness();
 
     private var _seconds as Number = 0;
     private var _started as Boolean = false;
@@ -112,10 +113,12 @@ class Alpha1Field extends WatchUi.DataField {
     public function onTimerReset() as Void {
         _engine.reset();
         _bike.reset();
+        _readiness.commitOnFinish();
+        _readiness.reset();
         _queue.clear();
         _fit.clearStage();
         _feed.reset();
-        _fit.writeSession(0.0f, 0, 0, 0.0f);
+        _fit.writeSession(0.0f, 0, 0, 0.0f, Limits.FIT_NONE, Limits.FIT_NONE);
         _fit.writeLap(Limits.FIT_NONE, Limits.FIT_NONE);
         _st.clearSpark();
         _st.trend = -2;
@@ -212,6 +215,18 @@ class Alpha1Field extends WatchUi.DataField {
         s.sUnitPct = WatchUi.loadResource(Rez.Strings.UnitPct) as String;
         s.sLabelCadence = WatchUi.loadResource(Rez.Strings.LabelCadence)
             as String;
+        s.sLabelReadiness = WatchUi.loadResource(Rez.Strings.LabelReadiness)
+            as String;
+        s.sRdyCal = WatchUi.loadResource(Rez.Strings.StatusRdyCal) as String;
+        s.sRdyTitle = WatchUi.loadResource(Rez.Strings.AlertRdyTitle) as String;
+        s.sRdyPrime = WatchUi.loadResource(Rez.Strings.AlertRdyPrime) as String;
+        s.sRdyReady = WatchUi.loadResource(Rez.Strings.AlertRdyReady) as String;
+        s.sRdyCaution = WatchUi.loadResource(Rez.Strings.AlertRdyCaution)
+            as String;
+        s.sRdyRecover = WatchUi.loadResource(Rez.Strings.AlertRdyRecover)
+            as String;
+        s.sRdyCalDesc = WatchUi.loadResource(Rez.Strings.AlertRdyCalDesc)
+            as String;
         s.statusText = s.sSearching;
     }
 
@@ -219,6 +234,7 @@ class Alpha1Field extends WatchUi.DataField {
         _st.vt1 = _cfg.vt1;
         _st.vt2 = _cfg.vt2;
         _st.bike = resolveBike();
+        _readiness.configure(_cfg);
     }
 
     // Whether the bike set (power, lap power, lap alpha1, alpha1 of the last
@@ -459,6 +475,26 @@ class Alpha1Field extends WatchUi.DataField {
                 _fit.writeLap(_lapSum / _lapCount.toFloat(), meanLapEnd());
             }
             checkAlerts(a, _engine.isTransitional());
+            var hrNow = _cfg.hrFromWatch ? 0 : _sensors.getHr();
+            if (hrNow <= 0) {
+                var wHr = info.currentHeartRate;
+                hrNow = (wHr != null) ? wHr : 0;
+            }
+            var altNow = (info.altitude != null)
+                ? (info.altitude as Float) : null;
+            var distNow = (info.elapsedDistance != null)
+                ? (info.elapsedDistance as Float) : -1.0f;
+            var skipGrade = _st.bike && _bike.everHadPower();
+            _readiness.setBikeProfile(_st.bike);
+            var lockedNow = _readiness.onEvalWithTerrain(
+                _timerSec, _seconds, a, _engine.getArtifactPct(),
+                _engine.isTransitional(), hrNow, altNow, distNow, skipGrade);
+            if (lockedNow) {
+                showReadinessAlert();
+                if (_cfg.alertMode != AlertMode.OFF) {
+                    triggerAlert(false);
+                }
+            }
         }
     }
 
@@ -491,7 +527,12 @@ class Alpha1Field extends WatchUi.DataField {
         var showBat = bat >= 0
             && (bat <= 20
                 || (_firstBeatSec >= 0 && (_seconds - _firstBeatSec) <= 30));
-        if (showBat) {
+        if (showBat && bat <= 20) {
+            st.row2RightText = st.batteryText;
+        } else if (_readiness.shouldShow(_seconds)) {
+            st.row2RightText = _readiness.formatBadge(
+                st.sLabelReadiness, st.sRdyCal);
+        } else if (showBat) {
             st.row2RightText = st.batteryText;
         } else {
             st.row2RightText = (st.lapText.length() > 0)
@@ -608,10 +649,20 @@ class Alpha1Field extends WatchUi.DataField {
         var showBat = batLow
             || (bat >= 0 && _firstBeatSec >= 0
                 && (_seconds - _firstBeatSec) <= 30);
-        if (showBat) {
+        if (batLow) {
             st.bikeCardLabels[6] = st.sBattery + " " + st.sUnitPct;
             st.bikeCardVals[6] = bat.toString();
-            st.bikeCardColors[6] = batLow ? 5 : 0;
+            st.bikeCardColors[6] = 5;
+        } else if (_readiness.shouldShow(_seconds)) {
+            st.bikeCardLabels[6] = st.sLabelReadiness;
+            st.bikeCardVals[6] = _readiness.isCalibrating()
+                ? st.sRdyCal
+                : (_readiness.getScore() + 0.5f).toNumber().toString();
+            st.bikeCardColors[6] = _readiness.colorCode();
+        } else if (showBat) {
+            st.bikeCardLabels[6] = st.sBattery + " " + st.sUnitPct;
+            st.bikeCardVals[6] = bat.toString();
+            st.bikeCardColors[6] = 0;
         } else if (cad != null && (cad > 0 || _everCadence)) {
             st.bikeCardLabels[6] = st.sLabelCadence;
             st.bikeCardVals[6] = cad.toString();
@@ -697,7 +748,8 @@ class Alpha1Field extends WatchUi.DataField {
         if (_timerSec > 0) {
             _fit.writeSession(
                 (_validSec > 0) ? _alphaSum / _validSec : 0.0f,
-                _belowVt1Sec, _belowVt2Sec, 100.0f * _validSec / _timerSec);
+                _belowVt1Sec, _belowVt2Sec, 100.0f * _validSec / _timerSec,
+                _readiness.getWarmupA1(), _readiness.getScore());
         }
     }
 
@@ -794,6 +846,48 @@ class Alpha1Field extends WatchUi.DataField {
     (:release)
     private function cadenceOf(info as Activity.Info) as Number? {
         return info.currentCadence;
+    }
+
+    // Native Garmin DataFieldAlert banner (Performance Condition style),
+    // shown once when warm-up readiness locks — even on other data screens.
+    private function showReadinessAlert() as Void {
+        if (!(self has :showAlert)) {
+            return;
+        }
+        try {
+            var st = _st;
+            var tier = _readiness.tierCode();
+            var valText = "";
+            var tierText = "";
+            if (tier == 0) {
+                var nextCount = _readiness.getBaseCount() + 1;
+                valText = nextCount + "/3";
+                tierText = st.sRdyCalDesc;
+            } else {
+                valText = (_readiness.getScore() + 0.5f).toNumber().toString();
+                if (tier == 1) {
+                    tierText = st.sRdyPrime;
+                } else if (tier == 2) {
+                    tierText = st.sRdyReady;
+                } else if (tier == 3) {
+                    tierText = st.sRdyCaution;
+                } else {
+                    tierText = st.sRdyRecover;
+                }
+            }
+            var detail = st.sAlphaShort + " "
+                + _readiness.getWarmupA1().format("%.2f") + " | "
+                + (_readiness.getWarmupHr() + 0.5f).toNumber() + " "
+                + st.sUnitBpm;
+            if (_readiness.isHypoxic() && _readiness.getWarmupAlt() > -500.0f) {
+                detail += " | "
+                    + (_readiness.getWarmupAlt() + 0.5f).toNumber() + "m";
+            }
+            showAlert(new ReadinessAlert(
+                st.sRdyTitle, valText, tierText, detail,
+                _readiness.accentColor()));
+        } catch (ex) {
+        }
     }
 
     (:debug)

@@ -1522,3 +1522,182 @@ function t_engine_warmup_remaining(logger as Test.Logger) as Boolean {
     t.num("after hard gap warmup", e.getWarmupRemainingSec(), 120);
     return t.report("engine_warmup_remaining", logger);
 }
+
+(:test)
+function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
+    var t = new Tally();
+    // Exact parity with Python readiness.submax_z_to_score()
+    t.near("z=0.0", WarmupReadiness.zToScore(0.0f), 78.0f, 0.01f);
+    t.near("z=+1.0", WarmupReadiness.zToScore(1.0f), 90.12f, 0.05f);
+    t.near("z=-1.0", WarmupReadiness.zToScore(-1.0f), 50.14f, 0.05f);
+    t.near("z=-2.0", WarmupReadiness.zToScore(-2.0f), 36.95f, 0.05f);
+
+    var r = new WarmupReadiness();
+    var cfg = new SettingsData();
+    cfg.readinessMode = ReadinessMode.LAB;
+    cfg.warmupBaseA1 = 1.00f;
+    cfg.warmupBaseHr = 135;
+    cfg.warmupBaseSd = 0.05f;
+    cfg.hrVt1Cap = 155;
+    r.configure(cfg);
+    r.setLastBaseTsForTest(0, 1000000);
+
+    // Rejected before 180 s, transitional, high artifacts, or HR above cap
+    t.num("too early", r.onEval(120, 120, 1.00f, 0.5f, false, 135) ? 1 : 0, 0);
+    t.num("transitional", r.onEval(200, 200, 1.00f, 0.5f, true, 135) ? 1 : 0, 0);
+    t.num("artifacts", r.onEval(210, 210, 1.00f, 3.5f, false, 135) ? 1 : 0, 0);
+    t.num("hr above cap", r.onEval(220, 220, 1.00f, 0.5f, false, 165) ? 1 : 0, 0);
+    t.num("not locked yet", r.isLocked() ? 1 : 0, 0);
+
+    // 5 clean evals still unlocked; 6th locks with exact baseline score 78.0
+    for (var i = 0; i < 5; i += 1) {
+        t.num("eval " + i, r.onEval(240 + i * 10, 240 + i * 10, 1.00f, 0.5f, false, 135) ? 1 : 0, 0);
+    }
+    t.num("6th eval locks", r.onEval(300, 300, 1.00f, 0.5f, false, 135) ? 1 : 0, 1);
+    t.num("locked", r.isLocked() ? 1 : 0, 1);
+    t.near("warmup_a1", r.getWarmupA1(), 1.00f, 0.001f);
+    t.near("baseline score", r.getScore(), 78.0f, 0.05f);
+    t.num("shown within hold", r.shouldShow(330) ? 1 : 0, 1);
+    t.num("hidden after hold", r.shouldShow(380) ? 1 : 0, 0);
+    t.num("tier ready", r.tierCode(), 2);
+
+    // L1: profile change after lock must be ignored
+    r.setBikeProfile(true);
+    t.num("profile frozen after lock", r.isBikeProfile() ? 1 : 0, 0);
+
+    // H3: custom Lab SD (0.05) -> -0.05 residual gives z = -1.0 -> score ~50.14
+    var rSd = new WarmupReadiness();
+    rSd.configure(cfg);
+    rSd.setLastBaseTsForTest(0, 1000000);
+    for (var s = 0; s < 6; s += 1) {
+        rSd.onEval(240 + s * 10, 240 + s * 10, 0.95f, 0.5f, false, 135);
+    }
+    t.near("lab sd z=-1.0 score", rSd.getScore(), 50.14f, 0.1f);
+
+    // Split-session protection (warm-up + separate 3x10' within 6 hours)
+    var r2 = new WarmupReadiness();
+    r2.configure(cfg);
+    r2.setLastBaseTsForTest(1000000, 1001800); // 30 min later -> suppressed
+    t.num("split suppressed", r2.isSuppressed() ? 1 : 0, 1);
+    for (var j = 0; j < 8; j += 1) {
+        t.num("suppressed eval " + j,
+              r2.onEval(240 + j * 10, 240 + j * 10, 0.70f, 0.5f, false, 135) ? 1 : 0, 0);
+    }
+    t.num("stays unlocked while suppressed", r2.isLocked() ? 1 : 0, 0);
+
+    // Next day (24 h later) -> active again
+    r2.setLastBaseTsForTest(1000000, 1086400);
+    t.num("next day active", r2.isSuppressed() ? 1 : 0, 0);
+
+    // L2: slow steep running climb (< 15m/eval) & descent (> 6%) are both skipped
+    var r3 = new WarmupReadiness();
+    r3.configure(cfg);
+    r3.setLastBaseTsForTest(0, 1000000);
+    for (var k = 0; k < 12; k += 1) {
+        var d = (k * 8).toFloat();
+        var alt = (k * 0.8f); // +10% slow climb (8m/eval -> cumulative 16m >= 15m)
+        r3.onEvalWithTerrain(240 + k * 10, 240 + k * 10, 0.80f, 0.5f, false, 135, alt, d, false);
+    }
+    // At most 1st seed eval + 1 intermediate eval accepted, never reaches 6
+    t.num("slow steep run climb skipped", r3.isLocked() ? 1 : 0, 0);
+
+    // Acute hypoxic altitude (>= 1600 m and >= +600 m above home) vs acclimatized
+    var r4 = new WarmupReadiness();
+    r4.configure(cfg);
+    r4.setLastBaseTsForTest(0, 1000000);
+    r4.setBaseAltForTest(100.0f);
+    r4.setAltCampForTest(0);
+    for (var m = 0; m < 6; m += 1) {
+        r4.onEvalWithTerrain(240 + m * 10, 240 + m * 10, 0.90f, 0.5f, false, 135, 2150.0f, ((m + 1) * 40).toFloat(), true);
+    }
+    t.num("acute hypoxia detected", r4.isHypoxic() ? 1 : 0, 1);
+
+    // M3: after 12 altitude camp sessions, hypoxia clears AND stays clear on
+    // consecutive altitude sessions (does not reset _altCamp back to 0).
+    var rCamp = new WarmupReadiness();
+    rCamp.setSkipStorageForTest(true);
+    var cfgAuto = new SettingsData();
+    cfgAuto.readinessMode = ReadinessMode.AUTO;
+    cfgAuto.hrVt1Cap = 155;
+    rCamp.configure(cfgAuto);
+    rCamp.setLastBaseTsForTest(0, 1000000);
+    rCamp.setBaseAltForTest(100.0f);
+    rCamp.setAltCampForTest(12);
+    for (var mc = 0; mc < 6; mc += 1) {
+        rCamp.onEvalWithTerrain(240 + mc * 10, 240 + mc * 10, 0.94f, 0.5f, false, 135, 2150.0f, ((mc + 1) * 40).toFloat(), true);
+    }
+    t.num("12-day camp acclimatized", rCamp.isHypoxic() ? 1 : 0, 0);
+    rCamp.commitBaseline();
+    t.num("camp counter preserved at altitude", rCamp.getAltCampForTest(), 12);
+    t.num("camp session learned baseline", rCamp.getBaseCount(), 1);
+    t.near("camp baseA1 learned", rCamp.getBaseA1ForTest(), 0.94f, 0.001f);
+
+    // Consecutive 13th altitude session after reset stays non-hypoxic
+    rCamp.reset();
+    rCamp.setLastBaseTsForTest(0, 1086400);
+    for (var mc2 = 0; mc2 < 6; mc2 += 1) {
+        rCamp.onEvalWithTerrain(240 + mc2 * 10, 240 + mc2 * 10, 0.96f, 0.5f, false, 135, 2150.0f, ((mc2 + 1) * 40).toFloat(), true);
+    }
+    t.num("13th altitude session still acclimatized", rCamp.isHypoxic() ? 1 : 0, 0);
+    rCamp.commitBaseline();
+    t.num("13th session increments baseCount", rCamp.getBaseCount(), 2);
+    t.near("EWMA baseA1 after 2nd session", rCamp.getBaseA1ForTest(), 0.95f, 0.002f);
+
+    // Return to sea level resets camp counter
+    rCamp.reset();
+    rCamp.setLastBaseTsForTest(0, 1172800);
+    for (var ms = 0; ms < 6; ms += 1) {
+        rCamp.onEvalWithTerrain(240 + ms * 10, 240 + ms * 10, 1.00f, 0.5f, false, 135, 100.0f, ((ms + 1) * 40).toFloat(), true);
+    }
+    rCamp.commitBaseline();
+    t.num("sea level resets camp counter", rCamp.getAltCampForTest(), 0);
+
+    // H2 + M2: commitOnFinish ignores short <420s sessions, commits >=420s;
+    // LAB mode with 0.0 baseline falls back to learning on-device baseline.
+    var rFin = new WarmupReadiness();
+    rFin.setSkipStorageForTest(true);
+    var cfgLabZero = new SettingsData();
+    cfgLabZero.readinessMode = ReadinessMode.LAB;
+    cfgLabZero.warmupBaseA1 = 0.0f;
+    cfgLabZero.warmupBaseHr = 0;
+    cfgLabZero.hrVt1Cap = 155;
+    rFin.configure(cfgLabZero);
+    rFin.setLastBaseTsForTest(0, 1000000);
+    for (var mf = 0; mf < 6; mf += 1) {
+        rFin.onEval(240 + mf * 10, 240 + mf * 10, 0.98f, 0.5f, false, 135);
+    }
+    rFin.commitOnFinish(); // maxTimerSec == 290 < 420 -> must NOT commit
+    t.num("short session not committed", rFin.getBaseCount(), 0);
+    rFin.onEval(450, 450, 0.98f, 0.5f, false, 135);
+    rFin.commitOnFinish(); // maxTimerSec == 450 >= 420 -> commits
+    t.num("7.5min LAB-zero session commits", rFin.getBaseCount(), 1);
+
+    // L2 recovery: after slow steep climb, flat terrain resumes & locks
+    for (var fl = 0; fl < 8; fl += 1) {
+        var df = 96.0f + ((fl + 1) * 25).toFloat();
+        r3.onEvalWithTerrain(360 + fl * 10, 360 + fl * 10, 0.96f, 0.5f, false, 135, 9.6f, df, false);
+    }
+    t.num("recovers and locks on flat", r3.isLocked() ? 1 : 0, 1);
+
+    var r5 = new WarmupReadiness();
+    r5.configure(cfg);
+    r5.setLastBaseTsForTest(0, 1000000);
+    r5.setBaseAltForTest(1800.0f);
+    for (var n = 0; n < 6; n += 1) {
+        r5.onEvalWithTerrain(240 + n * 10, 240 + n * 10, 0.98f, 0.5f, false, 135, 2150.0f, ((n + 1) * 40).toFloat(), true);
+    }
+    t.num("acclimatized resident not hypoxic", r5.isHypoxic() ? 1 : 0, 0);
+
+    // Indoor trainer / treadmill (no distance progress) must NOT trigger hypoxia
+    var r6 = new WarmupReadiness();
+    r6.configure(cfg);
+    r6.setBikeProfile(true);
+    r6.setLastBaseTsForTest(0, 1000000);
+    r6.setBaseAltForTest(100.0f);
+    for (var p = 0; p < 6; p += 1) {
+        r6.onEvalWithTerrain(240 + p * 10, 240 + p * 10, 0.96f, 0.5f, false, 135, 2150.0f, 0.0f, true);
+    }
+    t.num("bike profile active", r6.isBikeProfile() ? 1 : 0, 1);
+    t.num("indoor virtual altitude not hypoxic", r6.isHypoxic() ? 1 : 0, 0);
+    return t.report("warmup_readiness_parity", logger);
+}

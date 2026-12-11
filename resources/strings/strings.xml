@@ -35,6 +35,15 @@
         <string id="LabelCadence">RPM</string>
         <string id="LabelAlpha1Short">A1</string>
         <string id="LabelSpeedShort">SPD</string>
+        <string id="LabelReadiness">RDY</string>
+        <string id="StatusRdyCal">CAL</string>
+        <string id="AlertRdyTitle">READINESS</string>
+        <string id="AlertRdyPrime">PRIME - GO</string>
+        <string id="AlertRdyReady">READY - OK</string>
+        <string id="AlertRdyCaution">CAP - VT1</string>
+        <string id="AlertRdyRecover">RECOVER - Z1</string>
+        <string id="AlertRdyCalDesc">CALIBRATING</string>
+        <string id="UnitScore">pts</string>
 
         <!-- FIT developer fields -->
         <string id="FitAlpha1Label">DFA alpha1</string>
@@ -48,6 +57,8 @@
         <string id="FitTransitionalLabel">HR change in window</string>
         <string id="FitLapAlpha1AvgLabel">Lap DFA alpha1</string>
         <string id="FitLapAlpha1EndLabel">Lap end alpha1</string>
+        <string id="FitWarmupA1Label">Warm-up alpha1</string>
+        <string id="FitWarmupRdyLabel">Warm-up readiness</string>
 
         <!-- Settings -->
         <string id="SetSensorMode">Sensor</string>
@@ -92,5 +103,13 @@
         <string id="SetSec10">10 s</string>
         <string id="SetSec30">30 s</string>
         <string id="SetAlphaAvgMin">Rolling alpha1: last minutes (1 to 10)</string>
+        <string id="SetReadinessMode">Warm-up readiness check</string>
+        <string id="SetReadinessOff">Off</string>
+        <string id="SetReadinessAuto">Auto (on-watch baseline)</string>
+        <string id="SetReadinessLab">Lab baseline (manual)</string>
+        <string id="SetWarmupBaseA1">Lab warm-up baseline alpha1 (0 = auto)</string>
+        <string id="SetWarmupBaseHr">Lab warm-up baseline HR (bpm, 0 = auto)</string>
+        <string id="SetWarmupBaseSd">Lab warm-up baseline SD (0 = 0.08)</string>
+        <string id="SetHrVt1Cap">Warm-up HR ceiling / HRVT1 (bpm, 0 = 160)</string>
     </strings>
 </resources>

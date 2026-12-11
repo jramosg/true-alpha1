@@ -1,0 +1,6 @@
+Version 1.2.0 — Live Warm-up Readiness Index
+
+• Live submaximal Warm-up Readiness (5–96) during minutes 3–12 of your run or ride, sharing the exact HR-adjusted DFA α1 residual curve with TrueAlpha1 Lab.
+• Native Garmin popup alert on lock (PRIME, READY, CAP, RECOVER, or CAL) plus a 60 s status badge, and FIT session logging (warmup_readiness).
+• Separate on-device EWMA baselines for running and cycling, or sync your Lab baseline (α1, HR, SD) via Connect IQ settings.
+• Smart physiological guards: 6-hour split-session protection (warm-up + separate intervals), steep running slope filter (above 6%), acute hypoxic altitude detection with 12-session acclimation, and indoor virtual-altitude immunity.

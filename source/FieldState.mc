@@ -53,6 +53,14 @@ class FieldState {
     public var sUnitRpm as String = "";
     public var sUnitPct as String = "";
     public var sLabelCadence as String = "";
+    public var sLabelReadiness as String = "";
+    public var sRdyCal as String = "";
+    public var sRdyTitle as String = "";
+    public var sRdyPrime as String = "";
+    public var sRdyReady as String = "";
+    public var sRdyCaution as String = "";
+    public var sRdyRecover as String = "";
+    public var sRdyCalDesc as String = "";
     public var wText as String = "--";
     // Caption under the large power: "W 3s" ("W" when not averaged).
     public var wCaption as String = "";

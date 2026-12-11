@@ -1,0 +1,6 @@
+Versión 1.2.0 — Índice de Preparación en Calentamiento en vivo
+
+• Preparación submáxima en vivo (5–96) durante los minutos 3–12 de tu carrera o salida en bici, con la misma curva de residuos de DFA α1 ajustada por FC que TrueAlpha1 Lab.
+• Notificación nativa de Garmin al bloquear el valor (ÓPTIMO, PREPARADO, TOPE, RECUPERAR o CAL) más insignia de 60 s y registro en la sesión FIT (warmup_readiness).
+• Líneas base EWMA separadas en el dispositivo para correr y ciclismo, o calibración manual desde TrueAlpha1 Lab (α1, FC, DE) en ajustes de Connect IQ.
+• Protecciones fisiológicas: bloqueo de 6 h para sesiones partidas (calentamiento + series aparte), filtro de pendiente corriendo (por encima del 6%), detección de altitud hipóxica aguda con aclimatación en 12 sesiones e inmunidad a altitud virtual en rodillo.

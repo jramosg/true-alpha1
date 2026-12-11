@@ -3,6 +3,50 @@
 TrueAlpha1 is available on the [Connect IQ Store](https://apps.garmin.com/apps/f45763c7-44c3-4c9d-b8f7-904053d25e66). The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.0] - 2026-12-11
+
+Live submaximal Warm-up Readiness Index (ARI) on watches and Edge bike computers,
+sharing the exact HR-adjusted DFA alpha1 residual curve (`zToScore`) with
+TrueAlpha1 Lab. Builds for 109 products, passes `tests/verify_project.py --build`,
+and passes 64/64 Connect IQ simulator unit tests (`t_warmup_readiness_parity`
+with 50 checks on `fenix7pro`).
+
+### Added
+- **Warm-up Readiness tracker (`source/WarmupReadiness.mc`)**: evaluates clean
+  non-transitional DFA alpha1 windows (`artifactPct < 3%`, `HR in [100, hrCap]`)
+  between minutes 3 and 12 of the session, locking after 6 valid evaluations and
+  refining until minute 12. Persists separate on-device EWMA baselines for
+  running and cycling in 2 atomic `Application.Storage` keys (`rdBike`/`rdRun`
+  and `rdMeta`).
+- **Native Garmin popup (`source/ReadinessAlert.mc`)**: triggers a native
+  `WatchUi.DataFieldAlert` on lock (plus a 60 s badge on the field) showing the
+  readiness score (5–96), tier (`PRIME`, `READY`, `CAP`, `RECOVER`, or `CAL`),
+  and warm-up alpha1/HR summary.
+- **Physiological guards**:
+  - **6-hour split-session protection**: evaluated lazily at minute 3 so a saved
+    warm-up followed by a separate interval workout or brick does not pollute
+    the baseline or re-trigger a false alert.
+  - **On-foot steep-grade filter (> 6%)**: cumulative-distance slope gate skips
+    steep climbs/descents during running warm-ups (cycling uses power/HR and is
+    immune).
+  - **Acute hypoxic altitude & camp acclimation**: flags acute altitude
+    (`>= 1600 m` and `>= +600 m` above home baseline) as `[ALT]` without
+    polluting the home baseline, automatically acclimating after 12 altitude
+    sessions and ignoring indoor trainer/treadmill virtual altitude (`dist == 0`).
+- **FIT session field & settings**: added FIT session developer field
+  `warmup_readiness` (id 13, 27-byte `RECORD` payload unchanged) and Connect IQ
+  settings for `readinessMode` (Auto / Lab / Off), `warmupBaseA1`, `warmupBaseHr`,
+  `warmupBaseSd`, and `hrVt1Cap`.
+- **Unit tests (`tests-mc/source/Tests.mc`)**: added `t_warmup_readiness_parity`
+  covering `zToScore` parity, LAB custom SD, split-session cooldown, slow steep
+  climb rejection + flat recovery, acute hypoxia, 12-session camp acclimation,
+  indoor immunity, and `commitOnFinish` gating.
+
+### Notes
+- Connect IQ DataFields cannot distinguish Save from Discard on `onTimerReset()`;
+  activities finished between 7 and 12 minutes commit their warm-up baseline
+  (shorter `< 7 min` false starts are never committed).
+
 ## [1.1.1] - 2026-12-10
 
 Edge bike cockpit usability refinement following first Edge tester feedback:

@@ -35,6 +35,15 @@
         <string id="LabelCadence">RPM</string>
         <string id="LabelAlpha1Short">A1</string>
         <string id="LabelSpeedShort">VEL</string>
+        <string id="LabelReadiness">RDY</string>
+        <string id="StatusRdyCal">CAL</string>
+        <string id="AlertRdyTitle">PREPARACIÓN</string>
+        <string id="AlertRdyPrime">ÓPTIMO - CALIDAD</string>
+        <string id="AlertRdyReady">PREPARADO - OK</string>
+        <string id="AlertRdyCaution">TOPE - VT1</string>
+        <string id="AlertRdyRecover">RECUPERAR - Z1</string>
+        <string id="AlertRdyCalDesc">CALIBRANDO</string>
+        <string id="UnitScore">pts</string>
 
         <!-- FIT developer fields -->
         <string id="FitAlpha1Label">DFA alfa1</string>
@@ -48,6 +57,8 @@
         <string id="FitTransitionalLabel">Cambio de FC en la ventana</string>
         <string id="FitLapAlpha1AvgLabel">DFA alfa1 vuelta</string>
         <string id="FitLapAlpha1EndLabel">Alfa1 final vuelta</string>
+        <string id="FitWarmupA1Label">Alfa1 calentamiento</string>
+        <string id="FitWarmupRdyLabel">Preparación calentamiento</string>
 
         <!-- Settings -->
         <string id="SetSensorMode">Sensor</string>
@@ -92,5 +103,13 @@
         <string id="SetSec10">10 s</string>
         <string id="SetSec30">30 s</string>
         <string id="SetAlphaAvgMin">Alpha1 móvil: últimos minutos (1 a 10)</string>
+        <string id="SetReadinessMode">Preparación en calentamiento</string>
+        <string id="SetReadinessOff">Desactivada</string>
+        <string id="SetReadinessAuto">Auto (línea base en reloj)</string>
+        <string id="SetReadinessLab">Línea base Lab (manual)</string>
+        <string id="SetWarmupBaseA1">Alfa1 base de calentamiento Lab (0 = auto)</string>
+        <string id="SetWarmupBaseHr">FC base de calentamiento Lab (lpm, 0 = auto)</string>
+        <string id="SetWarmupBaseSd">DE base de calentamiento Lab (0 = 0.08)</string>
+        <string id="SetHrVt1Cap">Techo de FC en calentamiento / HRVT1 (lpm, 0 = 160)</string>
     </strings>
 </resources>

@@ -41,6 +41,12 @@ module AlertMode {
     const VT1_VT2 = 2;
 }
 
+module ReadinessMode {
+    const OFF = 0;
+    const AUTO = 1;
+    const LAB = 2;
+}
+
 // A snapshot of the user settings, read once (and again when the app is told
 // they changed) so compute() never touches Properties.
 class SettingsData {
@@ -61,6 +67,12 @@ class SettingsData {
     public var powerAvgS as Number = 3;
     // Minutes of alpha1 evaluations averaged for the rolling alpha1.
     public var alphaAvgMin as Number = 3;
+    // Live warm-up readiness mode & optional Lab-calibrated baseline.
+    public var readinessMode as Number = ReadinessMode.AUTO;
+    public var warmupBaseA1 as Float = 0.0f;
+    public var warmupBaseHr as Number = 0;
+    public var warmupBaseSd as Float = 0.0f;
+    public var hrVt1Cap as Number = 0;
 
     public function initialize() {
     }
@@ -85,6 +97,9 @@ class SettingsData {
 module Settings {
     const KEY_LAST_ANT = "lastAnt";
     const KEY_LAST_BLE = "lastBle";
+    const KEY_RD_BIKE = "rdBike";
+    const KEY_RD_RUN = "rdRun";
+    const KEY_RD_META = "rdMeta";
 
     function number(key as String, fallback as Number) as Number {
         try {
@@ -146,6 +161,12 @@ module Settings {
         s.metricsMode = number("metricsMode", MetricsMode.AUTO);
         s.powerAvgS = clampInt(number("powerAvgS", 3), 1, Limits.POWER_BUF);
         s.alphaAvgMin = clampInt(number("alphaAvgMin", 3), 1, 10);
+        s.readinessMode = clampInt(
+            number("readinessMode", ReadinessMode.AUTO), 0, 2);
+        s.warmupBaseA1 = clamp(decimal("warmupBaseA1", 0.0f), 0.0f, 1.60f);
+        s.warmupBaseHr = clampInt(number("warmupBaseHr", 0), 0, 210);
+        s.warmupBaseSd = clamp(decimal("warmupBaseSd", 0.0f), 0.0f, 0.30f);
+        s.hrVt1Cap = clampInt(number("hrVt1Cap", 0), 0, 210);
         return s;
     }
 
@@ -187,6 +208,66 @@ module Settings {
                 Storage.setValue(KEY_LAST_BLE, name);
             } catch (ex) {
             }
+        }
+    }
+
+    function _toFloat(v as Object?, fallback as Float) as Float {
+        if (v instanceof Float || v instanceof Number || v instanceof Double) {
+            return v.toFloat();
+        }
+        return fallback;
+    }
+
+    function _toNum(v as Object?, fallback as Number) as Number {
+        if (v instanceof Number) {
+            return v;
+        }
+        return fallback;
+    }
+
+    function toFloatVal(v as Object?, fallback as Float) as Float {
+        return _toFloat(v, fallback);
+    }
+
+    function toNumVal(v as Object?, fallback as Number) as Number {
+        return _toNum(v, fallback);
+    }
+
+    // Atomic per-sport baseline snapshot: [baseA1, baseHr, baseVar, count].
+    function getRdProfile(bike as Boolean) as Array<Object>? {
+        try {
+            var v = Storage.getValue(bike ? KEY_RD_BIKE : KEY_RD_RUN);
+            if (v instanceof Array && v.size() >= 4) {
+                return v as Array<Object>;
+            }
+        } catch (ex) {
+        }
+        return null;
+    }
+
+    // Atomic athlete-global metadata: [lastTs, baseAlt, altCamp].
+    function getRdMeta() as Array<Object>? {
+        try {
+            var v = Storage.getValue(KEY_RD_META);
+            if (v instanceof Array && v.size() >= 3) {
+                return v as Array<Object>;
+            }
+        } catch (ex) {
+        }
+        return null;
+    }
+
+    function setRdBaseline(bike as Boolean, baseA1 as Float, baseHr as Float,
+                           baseVar as Float, count as Number, lastTs as Number,
+                           baseAlt as Float, altCamp as Number) as Void {
+        try {
+            var prof = [baseA1, baseHr, baseVar, count]
+                as Array<Application.Storage.ValueType>;
+            var meta = [lastTs, baseAlt, altCamp]
+                as Array<Application.Storage.ValueType>;
+            Storage.setValue(bike ? KEY_RD_BIKE : KEY_RD_RUN, prof);
+            Storage.setValue(KEY_RD_META, meta);
+        } catch (ex) {
         }
     }
 }
