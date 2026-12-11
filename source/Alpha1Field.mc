@@ -515,6 +515,13 @@ class Alpha1Field extends WatchUi.DataField {
         return (a >= 0.0f) ? a.format("%.2f") : "--";
     }
 
+    private function lapSpeed() as Float? {
+        var dt = _lastTimerMs - _lapStartMs;
+        var dd = _lastElapsedDist - _lapStartDist;
+        return (dt >= 3000 && dd >= 0.0f)
+            ? dd / (dt.toFloat() / 1000.0f) : null;
+    }
+
     // The bike set, as the texts the layouts draw (FieldState.cells and
     // bikeCard*[0..6]): slots 1..7 of the 4x2 cockpit grid after live alpha1
     // (power/HR, HR/speed, lap power/lap speed, lap alpha1, rolling alpha1,
@@ -575,13 +582,8 @@ class Alpha1Field extends WatchUi.DataField {
             st.bikeCardVals[1] = spdVal;
             st.bikeCardColors[1] = spdVal.equals("--") ? 3 : 0;
 
-            var lapSpdVal = "--";
-            var dt = _lastTimerMs - _lapStartMs;
-            var dd = _lastElapsedDist - _lapStartDist;
-            if (dt >= 3000 && dd >= 0.0f) {
-                lapSpdVal = ((dd / (dt.toFloat() / 1000.0f)) * factor)
-                    .format("%.1f");
-            }
+            var ls = lapSpeed();
+            var lapSpdVal = (ls != null) ? (ls * factor).format("%.1f") : "--";
             st.bikeCardLabels[2] = st.sLap + " " + spdUnit;
             st.bikeCardVals[2] = lapSpdVal;
             st.bikeCardColors[2] = lapSpdVal.equals("--") ? 3 : 0;
@@ -670,10 +672,9 @@ class Alpha1Field extends WatchUi.DataField {
         var st = _st;
         var speed = speedOf(info);
         if (_cfg.paceMode == PaceMode.LAP_PACE) {
-            var dt = _lastTimerMs - _lapStartMs;
-            var dd = _lastElapsedDist - _lapStartDist;
-            if (dt >= 3000 && dd >= 0.0f) {
-                speed = dd / (dt.toFloat() / 1000.0f);
+            var ls = lapSpeed();
+            if (ls != null) {
+                speed = ls;
             }
         }
         var mile = (System.getDeviceSettings().paceUnits == System.UNIT_STATUTE);
