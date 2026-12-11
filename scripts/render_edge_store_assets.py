@@ -30,8 +30,8 @@ SHOTS = [
      "α1 below 0.50 turns red (ANA zone)"),
     ("screen_8_edge_bike_quality_gate.jpg", "edge540-1_Field-bike-artifacts.png",
      "Artifacts 17%: α1 is hidden, power stays"),
-    ("screen_9_edge_bike_two_fields.jpg", "edge540-2_Fields-bike.png",
-     "Two data fields stacked on one Edge page"),
+    ("screen_9_edge_bike_two_fields.jpg", "edge840-2_Fields-bike.png",
+     "Edge 840: two 6-field data slots stacked"),
 ]
 
 
