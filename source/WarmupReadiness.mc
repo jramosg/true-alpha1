@@ -400,7 +400,7 @@ class WarmupReadiness {
                 if (_altCamp < ALT_CAMP_ACCLIM) {
                     _altCamp = ALT_CAMP_ACCLIM;
                 }
-            } else {
+            } else if (_altCount > 0) {
                 _altCamp = 0;
             }
             if (!useLabBaseline()) {
