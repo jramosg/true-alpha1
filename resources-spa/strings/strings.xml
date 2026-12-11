@@ -32,6 +32,7 @@
         <string id="UnitMph">mph</string>
         <string id="UnitWatt">W</string>
         <string id="UnitRpm">rpm</string>
+        <string id="LabelCadence">RPM</string>
         <string id="LabelAlpha1Short">A1</string>
         <string id="LabelSpeedShort">VEL</string>
 

@@ -51,27 +51,24 @@ class FieldState {
     public var sLabelHr as String = "";
     public var sLabelSpeed as String = "";
     public var sUnitRpm as String = "";
+    public var sUnitPct as String = "";
+    public var sLabelCadence as String = "";
     public var wText as String = "--";
     // Caption under the large power: "W 3s" ("W" when not averaged).
     public var wCaption as String = "";
-    // First cell putBikeGrid draws: 1 when the layout shows power on its own
-    // (large size), 0 otherwise.
-    public var gridFirst as Number = 0;
     // Row-major, two per row, in order of priority: power, lap power, heart
     // rate, lap alpha1, alpha1 of the last N minutes, artifacts / battery.
     public var cells as Array<String> =
         ["", "", "", "", "", ""] as Array<String>;
-    // Center 2x2 bike cards: label, value, color code
-    // (0=fg, 1=lapAlpha1 zone, 2=alphaAvg zone, 3=grey, 4=artifact severity).
+    // 4x2 bike grid cells after live alpha1 (slots 1..7): label, value,
+    // color code (0=fg, 1=lapAlpha1 zone, 2=alphaAvg zone, 3=grey,
+    // 4=artifact severity, 5=red).
     public var bikeCardLabels as Array<String> =
-        ["", "", "", ""] as Array<String>;
+        ["", "", "", "", "", "", ""] as Array<String>;
     public var bikeCardVals as Array<String> =
-        ["", "", "", ""] as Array<String>;
-    public var bikeCardColors as Array<Number> = [0, 0, 0, 0] as Array<Number>;
-    public var bikeFooterLeft as String = "";
-    public var bikeFooterRight as String = "";
-    public var bikeFooterBatLow as Boolean = false;
-    public var cadenceText as String = "";
+        ["", "", "", "", "", "", ""] as Array<String>;
+    public var bikeCardColors as Array<Number> =
+        [0, 0, 0, 0, 0, 0, 0] as Array<Number>;
     // alpha1 behind cells 3 and 4 (coloured by zone), -1 = none yet.
     public var lapAlpha1 as Float = -1.0f;
     public var alphaAvg as Float = -1.0f;

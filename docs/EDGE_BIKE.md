@@ -1,46 +1,47 @@
 # TrueAlpha1 on Garmin Edge
 
-Status: **version 1.1.0, tested on one Edge 540.** The field builds for 16 Edge
-products, passes 62 simulator unit tests (including `BufferedBitmap` font-fit
-checks across Edge 530, 540, 1040 and 1050), and has been run on a real
-**Edge 540** (firmware 31.76, Favero power meter, 50 min indoor `3 x 10'` SST,
-6 903 beats), including the redesigned cockpit. It is a single ride on a single
-device: ANT+ coexistence with native Edge HR pairing and ECG/Kubios agreement
-are still unverified.
+Status: **version 1.1.1 (based on 1.1.0 tested on an Edge 540 plus first Edge
+tester feedback).** The field builds for 16 Edge products, passes simulator
+unit tests (including `BufferedBitmap` font-fit checks across Edge 530, 540,
+1040, 1050, Explore 2, and MTB), and v1.1.0 was run on a real **Edge 540**
+(firmware 31.76, Favero power meter, 50 min indoor `3 x 10'` SST, 6 903 beats).
+ANT+ coexistence with native Edge HR pairing and ECG/Kubios agreement are still
+unverified in our own logs (first community tester reported stable ANT+ fixed-ID
+operation alongside native BLE Edge pairing).
 
 ## What it shows
+
+![Edge 840 1-Field bike cockpit](img/edge840-L-bike.png)
 
 With *Next to alpha1* on `Auto`, a cycling or e-bike activity profile replaces
 running pace with the cycling cockpit:
 
-1. **Hero band (top)**: live `alpha1` with zone color, trend arrow and
-   `AER`/`TRN`/`ANA` marker (or countdown reason like `Warm-up 75s`) beside
-   **power** averaged over 1 / 3 / 5 / 10 / 30 s (default 3 s). When no power
-   meter has been seen yet (`!hasPower`), the right hero slot automatically
-   shows **heart rate** (`bpm`).
-2. **Center 2x2 large metric cards** (two-line cards with muted label above and
-   large `FONT_NUMBER_*` digits below):
-   - **Lap power** (timer-on seconds, coasting counts, nulls skipped) — or
-     **Speed** when riding without a power meter
-   - **Heart rate** (strap, else device) — or **Artifacts %** when HR is in
-     the hero slot
-   - **Lap alpha1**: mean of clean evaluations of the lap, discarding the first
-     120 s (shows a live settling countdown like `45s` until ready)
-   - **Rolling alpha1**: mean of valid, non-transitional evaluations of the last
-     N minutes (1 to 10, default 3; needs 3 evaluations)
-3. **Footer strip (1-Field)**: `Art %` on the left (amber >= 1.5 %, red >= 3 %)
-   and **cadence** (`rpm`) on the right (yielding to strap battery on connect
-   or in red when `<= 20 %`).
-4. **Dynamic 10-minute sparkline (1-Field)**: auto-expands its upper bound up to
-   `1.85` when `alpha1` exceeds `1.25` (so aerobic rides at ~1.5 never clip),
-   renders `VT1` / `VT2` lines with padding, and marks the current sample with
-   a colored live dot.
+1. **8 equal-size cells (4 rows x 2 columns, 78% of height in 1-Field mode)**:
+   compact single-line labels (20% of cell height, floored at `FONT_XTINY`) and
+   large `FONT_NUMBER_*` digits in every cell, ordered by column:
+   - **Row 0**: live `A1 AER` (zone color, trend arrow, or countdown reason like
+     `Warm-up 75s`) | **Power** (`W 3s`, configurable 1 / 3 / 5 / 10 / 30 s) —
+     or **HR** when no power meter has been seen (`!hasPower`)
+   - **Row 1**: **Heart rate** (`HR`, directly under `alpha1`) | **Lap power**
+     (`Lap W`, directly under `W 3s`) — or **Speed** (`km/h`/`mph`) | **Lap
+     speed** (`Lap km/h`/`Lap mph`) when riding without a power meter
+   - **Row 2**: **Lap alpha1** (`Lap A1`, discarding the first 120 s with a
+     live settle countdown like `45s`) | **Rolling alpha1** (`A1 3m`, last 1 to
+     10 min, default 3; needs 3 evaluations)
+   - **Row 3**: **Artifacts** (`Art %`, amber >= 1.5%, red >= 3%) |
+     **Cadence** (`RPM`, yielding to `Batt %` on connect or in red when `<= 20%`)
+2. **Dynamic 10-minute sparkline (22% of height in 1-Field mode)**: auto-expands
+   its upper bound up to `1.85` when `alpha1` exceeds `1.25` (so aerobic rides
+   at ~1.5 never clip), renders `VT1` / `VT2` lines with padding, and marks the
+   current sample with a colored live dot.
 
-In **2-Fields** (`50%` height on Edge 530/540/840/1040/1050), the field switches
-to a clean **Hero + 2x2 large cards** view without squashing the sparkline,
-keeping every center number readable at a glance. In **3/4-Field** rows, `M`
-shows `alpha1` beside a 2x2 or 1x2 card set; in **5+ field** grids, half-width
-slots center `alpha1` + zone cleanly instead of cramming two numbers.
+In **2-Fields** (`h < 75%` of screen height on Edge 530/540/840/1040/1050), the
+field renders a clean **3 x 2 grid of 6 equal cards** (Rows 0–2: `alpha1` |
+`W 3s`, `HR` | `Lap W`, `Lap A1` | `A1 Nm`) without squashing the sparkline.
+In **3/4-Field** rows, `M` shows `alpha1` beside a 2x2 (`W 3s` | `HR`, `Lap W`
+| `Lap A1`) or 1x2 (`W 3s` | `HR`) card set; on **round watches** `L` keeps the
+top hero band + middle 2x2 cards (`HR`, `Lap W`, `Lap A1`, `A1 Nm`) +
+sparkline; in **5+ field** grids, half-width slots center `alpha1` + zone.
 
 Zone alerts (`Below VT1` / `Below VT1 and VT2`) use **audible tones**
 (`Attention.playTone`) on Edge computers that lack a vibration motor.

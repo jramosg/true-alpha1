@@ -71,6 +71,7 @@ class Alpha1Field extends WatchUi.DataField {
     private var _vt2Armed as Boolean = true;
     private var _lastAlertSec as Number = -1000;
     private var _firstBeatSec as Number = -1;
+    private var _everCadence as Boolean = false;
 
     public function initialize() {
         DataField.initialize();
@@ -143,6 +144,7 @@ class Alpha1Field extends WatchUi.DataField {
         _vt1Armed = true;
         _vt2Armed = true;
         _lastAlertSec = -1000;
+        _everCadence = false;
     }
 
     public function onTimerLap() as Void {
@@ -207,6 +209,9 @@ class Alpha1Field extends WatchUi.DataField {
         s.sLabelSpeed = WatchUi.loadResource(Rez.Strings.LabelSpeedShort)
             as String;
         s.sUnitRpm = WatchUi.loadResource(Rez.Strings.UnitRpm) as String;
+        s.sUnitPct = WatchUi.loadResource(Rez.Strings.UnitPct) as String;
+        s.sLabelCadence = WatchUi.loadResource(Rez.Strings.LabelCadence)
+            as String;
         s.statusText = s.sSearching;
     }
 
@@ -510,10 +515,17 @@ class Alpha1Field extends WatchUi.DataField {
         return (a >= 0.0f) ? a.format("%.2f") : "--";
     }
 
+    private function lapSpeed() as Float? {
+        var dt = _lastTimerMs - _lapStartMs;
+        var dd = _lastElapsedDist - _lapStartDist;
+        return (dt >= 3000 && dd >= 0.0f)
+            ? dd / (dt.toFloat() / 1000.0f) : null;
+    }
+
     // The bike set, as the texts the layouts draw (FieldState.cells and
-    // bikeCard*): power averaged over the chosen seconds, lap power, heart
-    // rate, lap alpha1 (first LAP_SETTLE_S discarded), rolling alpha1 of the
-    // last N minutes, and footer diagnostics (artifacts, cadence / battery).
+    // bikeCard*[0..6]): slots 1..7 of the 4x2 cockpit grid after live alpha1
+    // (power/HR, HR/speed, lap power/lap speed, lap alpha1, rolling alpha1,
+    // artifact %, cadence/battery).
     private function refreshBike(info as Activity.Info) as Void {
         var st = _st;
         st.hasPower = _bike.everHadPower();
@@ -532,58 +544,86 @@ class Alpha1Field extends WatchUi.DataField {
             lapA1Color = 3;
         }
 
+        var cad = cadenceOf(info);
+        if (cad != null && cad > 0) {
+            _everCadence = true;
+        }
+
         if (st.hasPower) {
             st.wText = wattsText(_bike.power(_cfg.powerAvgS));
             st.wCaption = (_cfg.powerAvgS > 1)
                 ? st.sWatt + " " + _cfg.powerAvgS + "s" : st.sWatt;
-            var lapWVal = wattsText(_bike.lapPower());
-            st.bikeCardLabels[0] = st.sLap + " " + st.sWatt;
-            st.bikeCardVals[0] = lapWVal;
-            st.bikeCardColors[0] = lapWVal.equals("--") ? 3 : 0;
+            st.bikeCardLabels[0] = st.wCaption;
+            st.bikeCardVals[0] = st.wText;
+            st.bikeCardColors[0] = st.wText.equals("--") ? 3 : 0;
+
             st.bikeCardLabels[1] = st.sLabelHr;
             st.bikeCardVals[1] = st.hrText;
             st.bikeCardColors[1] = st.hrText.equals("--") ? 3 : 0;
+
+            var lapWVal = wattsText(_bike.lapPower());
+            st.bikeCardLabels[2] = st.sLap + " " + st.sWatt;
+            st.bikeCardVals[2] = lapWVal;
+            st.bikeCardColors[2] = lapWVal.equals("--") ? 3 : 0;
         } else {
             st.wText = st.hrText;
             st.wCaption = st.sUnitBpm;
+            st.bikeCardLabels[0] = st.sLabelHr;
+            st.bikeCardVals[0] = st.hrText;
+            st.bikeCardColors[0] = st.hrText.equals("--") ? 3 : 0;
+
             var spd = speedOf(info);
             var mile = (System.getDeviceSettings().paceUnits
                         == System.UNIT_STATUTE);
-            var spdVal = (spd != null)
-                ? (spd * (mile ? 2.236936f : 3.6f)).format("%.1f") : "--";
-            st.bikeCardLabels[0] = st.sLabelSpeed;
-            st.bikeCardVals[0] = spdVal;
-            st.bikeCardColors[0] = spdVal.equals("--") ? 3 : 0;
-            var artVal = (_engine.getWindowBeats() >= Limits.ART_DISPLAY_MIN)
-                ? st.artifactPct.format("%.0f") + "%" : "--";
-            st.bikeCardLabels[1] = st.sArtifacts;
-            st.bikeCardVals[1] = artVal;
-            st.bikeCardColors[1] = artVal.equals("--") ? 3 : 4;
+            var spdUnit = mile ? st.sUnitMph : st.sUnitKmh;
+            var factor = mile ? 2.236936f : 3.6f;
+            var spdVal = (spd != null) ? (spd * factor).format("%.1f") : "--";
+            st.bikeCardLabels[1] = spdUnit;
+            st.bikeCardVals[1] = spdVal;
+            st.bikeCardColors[1] = spdVal.equals("--") ? 3 : 0;
+
+            var ls = lapSpeed();
+            var lapSpdVal = (ls != null) ? (ls * factor).format("%.1f") : "--";
+            st.bikeCardLabels[2] = st.sLap + " " + spdUnit;
+            st.bikeCardVals[2] = lapSpdVal;
+            st.bikeCardColors[2] = lapSpdVal.equals("--") ? 3 : 0;
         }
 
-        st.bikeCardLabels[2] = st.sLap + " " + st.sAlphaShort;
-        st.bikeCardVals[2] = lapA1Val;
-        st.bikeCardColors[2] = lapA1Color;
+        st.bikeCardLabels[3] = st.sLap + " " + st.sAlphaShort;
+        st.bikeCardVals[3] = lapA1Val;
+        st.bikeCardColors[3] = lapA1Color;
 
-        st.bikeCardLabels[3] = st.sAlphaShort + " " + _cfg.alphaAvgMin + "m";
-        st.bikeCardVals[3] = alphaOrDash(st.alphaAvg);
-        st.bikeCardColors[3] = (st.alphaAvg >= 0.0f) ? 2 : 3;
+        st.bikeCardLabels[4] = st.sAlphaShort + " " + _cfg.alphaAvgMin + "m";
+        st.bikeCardVals[4] = alphaOrDash(st.alphaAvg);
+        st.bikeCardColors[4] = (st.alphaAvg >= 0.0f) ? 2 : 3;
+
+        var artVal = (_engine.getWindowBeats() >= Limits.ART_DISPLAY_MIN)
+            ? st.artifactPct.format("%.0f") : "--";
+        st.bikeCardLabels[5] = st.sArtifacts + " " + st.sUnitPct;
+        st.bikeCardVals[5] = artVal;
+        st.bikeCardColors[5] = artVal.equals("--") ? 3 : 4;
 
         var bat = _sensors.getBattery();
         var batLow = (bat >= 0 && bat <= 20);
         var showBat = batLow
             || (bat >= 0 && _firstBeatSec >= 0
                 && (_seconds - _firstBeatSec) <= 30);
-        st.bikeFooterBatLow = batLow;
-        var cad = cadenceOf(info);
-        st.cadenceText = (cad != null && cad > 0)
-            ? cad.toString() + " " + st.sUnitRpm : "";
-        st.bikeFooterLeft = st.artifactText;
         if (showBat) {
-            st.bikeFooterRight = st.batteryText;
+            st.bikeCardLabels[6] = st.sBattery + " " + st.sUnitPct;
+            st.bikeCardVals[6] = bat.toString();
+            st.bikeCardColors[6] = batLow ? 5 : 0;
+        } else if (cad != null && (cad > 0 || _everCadence)) {
+            st.bikeCardLabels[6] = st.sLabelCadence;
+            st.bikeCardVals[6] = cad.toString();
+            st.bikeCardColors[6] = 0;
+        } else if (bat >= 0) {
+            st.bikeCardLabels[6] = st.sBattery + " " + st.sUnitPct;
+            st.bikeCardVals[6] = bat.toString();
+            st.bikeCardColors[6] = 0;
         } else {
-            st.bikeFooterRight = (st.cadenceText.length() > 0)
-                ? st.cadenceText : st.batteryText;
+            st.bikeCardLabels[6] = st.sLabelCadence;
+            st.bikeCardVals[6] = "--";
+            st.bikeCardColors[6] = 3;
         }
 
         // Legacy cells array kept in sync for compact fallbacks.
@@ -632,10 +672,9 @@ class Alpha1Field extends WatchUi.DataField {
         var st = _st;
         var speed = speedOf(info);
         if (_cfg.paceMode == PaceMode.LAP_PACE) {
-            var dt = _lastTimerMs - _lapStartMs;
-            var dd = _lastElapsedDist - _lapStartDist;
-            if (dt >= 3000 && dd >= 0.0f) {
-                speed = dd / (dt.toFloat() / 1000.0f);
+            var ls = lapSpeed();
+            if (ls != null) {
+                speed = ls;
             }
         }
         var mile = (System.getDeviceSettings().paceUnits == System.UNIT_STATUTE);
