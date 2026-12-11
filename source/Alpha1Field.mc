@@ -485,6 +485,7 @@ class Alpha1Field extends WatchUi.DataField {
             var distNow = (info.elapsedDistance != null)
                 ? (info.elapsedDistance as Float) : -1.0f;
             var skipGrade = _st.bike && _bike.everHadPower();
+            _readiness.setBikeProfile(_st.bike);
             var lockedNow = _readiness.onEvalWithTerrain(
                 _timerSec, _seconds, a, _engine.getArtifactPct(),
                 _engine.isTransitional(), hrNow, altNow, distNow, skipGrade);

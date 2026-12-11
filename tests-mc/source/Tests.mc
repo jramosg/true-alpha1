@@ -1603,5 +1603,17 @@ function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
         r5.onEvalWithTerrain(240 + n * 10, 240 + n * 10, 0.98f, 0.5f, false, 135, 2150.0f, (n * 40).toFloat(), true);
     }
     t.num("acclimatized resident not hypoxic", r5.isHypoxic() ? 1 : 0, 0);
+
+    // Indoor trainer / treadmill (no distance progress) must NOT trigger hypoxia
+    var r6 = new WarmupReadiness();
+    r6.configure(cfg);
+    r6.setBikeProfile(true);
+    r6.setLastBaseTsForTest(0, 1000000);
+    r6.setBaseAltForTest(100.0f);
+    for (var p = 0; p < 6; p += 1) {
+        r6.onEvalWithTerrain(240 + p * 10, 240 + p * 10, 0.96f, 0.5f, false, 135, 2150.0f, 0.0f, true);
+    }
+    t.num("bike profile active", r6.isBikeProfile() ? 1 : 0, 1);
+    t.num("indoor virtual altitude not hypoxic", r6.isHypoxic() ? 1 : 0, 0);
     return t.report("warmup_readiness_parity", logger);
 }

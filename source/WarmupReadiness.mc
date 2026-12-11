@@ -41,6 +41,7 @@ class WarmupReadiness {
     private var _labBaseA1 as Float = 0.0f;
     private var _labBaseHr as Number = 0;
     private var _hrCap as Number = DEFAULT_HR_CAP;
+    private var _bikeProfile as Boolean = false;
 
     // On-device persisted baseline snapshot loaded at init/reset
     private var _baseA1 as Float = 0.0f;
@@ -153,12 +154,25 @@ class WarmupReadiness {
         checkSplitSession(nowEpochSec());
     }
 
+    public function setBikeProfile(isBike as Boolean) as Void {
+        if (isBike != _bikeProfile) {
+            _bikeProfile = isBike;
+            if (!_locked) {
+                loadBaseline();
+            }
+        }
+    }
+
+    public function isBikeProfile() as Boolean {
+        return _bikeProfile;
+    }
+
     public function loadBaseline() as Void {
-        _baseA1 = Settings.getRdBaseA1();
-        _baseHr = Settings.getRdBaseHr();
-        _baseVar = Settings.getRdBaseVar();
+        _baseA1 = Settings.getRdBaseA1(_bikeProfile);
+        _baseHr = Settings.getRdBaseHr(_bikeProfile);
+        _baseVar = Settings.getRdBaseVar(_bikeProfile);
         _baseAlt = Settings.getRdBaseAlt();
-        _baseCount = Settings.getRdCount();
+        _baseCount = Settings.getRdCount(_bikeProfile);
         _lastBaseTs = Settings.getRdLastTs();
     }
 
@@ -230,7 +244,9 @@ class WarmupReadiness {
         _sumA1 += alpha1;
         _sumHr += hr.toFloat();
         _count += 1;
-        if (altM != null && altM >= -450.0f && altM <= 6500.0f) {
+        // Skip altitude accumulation on indoor sessions (no distance progress)
+        // so trainer/virtual altitudes never pollute home altitude or trigger hypoxia.
+        if (altM != null && distM > 0.0f && altM >= -450.0f && altM <= 6500.0f) {
             _sumAlt += altM;
             _altCount += 1;
         }
@@ -323,8 +339,8 @@ class WarmupReadiness {
             }
         }
         _lastBaseTs = ts;
-        Settings.setRdBaseline(_baseA1, _baseHr, _baseVar, _baseCount, ts,
-                               _baseAlt);
+        Settings.setRdBaseline(_bikeProfile, _baseA1, _baseHr, _baseVar,
+                               _baseCount, ts, _baseAlt);
     }
 
     public function isLocked() as Boolean {

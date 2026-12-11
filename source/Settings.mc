@@ -102,6 +102,14 @@ module Settings {
     const KEY_RD_BASE_ALT = "rdBaseAlt";
     const KEY_RD_COUNT = "rdCount";
     const KEY_RD_LAST_TS = "rdLastTs";
+    const KEY_RD_BIKE_A1 = "rdBikeA1";
+    const KEY_RD_BIKE_HR = "rdBikeHr";
+    const KEY_RD_BIKE_VAR = "rdBikeVar";
+    const KEY_RD_BIKE_CNT = "rdBikeCnt";
+    const KEY_RD_RUN_A1 = "rdRunA1";
+    const KEY_RD_RUN_HR = "rdRunHr";
+    const KEY_RD_RUN_VAR = "rdRunVar";
+    const KEY_RD_RUN_CNT = "rdRunCnt";
 
     function number(key as String, fallback as Number) as Number {
         try {
@@ -212,45 +220,45 @@ module Settings {
         }
     }
 
-    function getRdBaseA1() as Float {
+    function _readFloatKey(key as String, fallbackKey as String, fallback as Float) as Float {
         try {
-            var v = Storage.getValue(KEY_RD_BASE_A1);
+            var v = Storage.getValue(key);
             if (v instanceof Float || v instanceof Number || v instanceof Double) {
                 return v.toFloat();
             }
-        } catch (ex) {
-        }
-        return 0.0f;
-    }
-
-    function getRdBaseHr() as Float {
-        try {
-            var v = Storage.getValue(KEY_RD_BASE_HR);
-            if (v instanceof Float || v instanceof Number || v instanceof Double) {
-                return v.toFloat();
+            if (fallbackKey.length() > 0) {
+                var fb = Storage.getValue(fallbackKey);
+                if (fb instanceof Float || fb instanceof Number || fb instanceof Double) {
+                    return fb.toFloat();
+                }
             }
         } catch (ex) {
         }
-        return 0.0f;
+        return fallback;
     }
 
-    function getRdBaseVar() as Float {
-        try {
-            var v = Storage.getValue(KEY_RD_BASE_VAR);
-            if (v instanceof Float || v instanceof Number || v instanceof Double) {
-                var f = v.toFloat();
-                return (f > 0.0f) ? f : 0.0025f;
-            }
-        } catch (ex) {
-        }
-        return 0.0025f;
+    function getRdBaseA1(bike as Boolean) as Float {
+        return _readFloatKey(bike ? KEY_RD_BIKE_A1 : KEY_RD_RUN_A1, KEY_RD_BASE_A1, 0.0f);
     }
 
-    function getRdCount() as Number {
+    function getRdBaseHr(bike as Boolean) as Float {
+        return _readFloatKey(bike ? KEY_RD_BIKE_HR : KEY_RD_RUN_HR, KEY_RD_BASE_HR, 0.0f);
+    }
+
+    function getRdBaseVar(bike as Boolean) as Float {
+        var f = _readFloatKey(bike ? KEY_RD_BIKE_VAR : KEY_RD_RUN_VAR, KEY_RD_BASE_VAR, 0.0025f);
+        return (f > 0.0f) ? f : 0.0025f;
+    }
+
+    function getRdCount(bike as Boolean) as Number {
         try {
-            var v = Storage.getValue(KEY_RD_COUNT);
+            var v = Storage.getValue(bike ? KEY_RD_BIKE_CNT : KEY_RD_RUN_CNT);
             if (v instanceof Number) {
                 return v;
+            }
+            var fb = Storage.getValue(KEY_RD_COUNT);
+            if (fb instanceof Number) {
+                return fb;
             }
         } catch (ex) {
         }
@@ -269,24 +277,17 @@ module Settings {
     }
 
     function getRdBaseAlt() as Float {
-        try {
-            var v = Storage.getValue(KEY_RD_BASE_ALT);
-            if (v instanceof Float || v instanceof Number || v instanceof Double) {
-                return v.toFloat();
-            }
-        } catch (ex) {
-        }
-        return -9999.0f;
+        return _readFloatKey(KEY_RD_BASE_ALT, "", -9999.0f);
     }
 
-    function setRdBaseline(baseA1 as Float, baseHr as Float,
+    function setRdBaseline(bike as Boolean, baseA1 as Float, baseHr as Float,
                            baseVar as Float, count as Number,
                            lastTs as Number, baseAlt as Float) as Void {
         try {
-            Storage.setValue(KEY_RD_BASE_A1, baseA1);
-            Storage.setValue(KEY_RD_BASE_HR, baseHr);
-            Storage.setValue(KEY_RD_BASE_VAR, baseVar);
-            Storage.setValue(KEY_RD_COUNT, count);
+            Storage.setValue(bike ? KEY_RD_BIKE_A1 : KEY_RD_RUN_A1, baseA1);
+            Storage.setValue(bike ? KEY_RD_BIKE_HR : KEY_RD_RUN_HR, baseHr);
+            Storage.setValue(bike ? KEY_RD_BIKE_VAR : KEY_RD_RUN_VAR, baseVar);
+            Storage.setValue(bike ? KEY_RD_BIKE_CNT : KEY_RD_RUN_CNT, count);
             if (baseAlt > -500.0f) {
                 Storage.setValue(KEY_RD_BASE_ALT, baseAlt);
             }
