@@ -1,12 +1,12 @@
 # Campos FIT de desarrollador
 
-TrueAlpha1 escribe once campos de desarrollador (FitContributor) en el FIT de
+TrueAlpha1 escribe trece campos de desarrollador (FitContributor) en el FIT de
 la actividad. Los ids y los nombres están definidos en
 `source/FitFields.mc` y deben coincidir con
 `resources/fitcontributions/fitcontributions.xml` (lo comprueba
 `tests/verify_project.py`).
 
-Los ids (0 a 11, únicos; el 2 está reservado y no se usa) y los nombres **no están pensados para ser compatibles con
+Los ids (0 a 13, únicos; el 2 está reservado y no se usa) y los nombres **no están pensados para ser compatibles con
 Intervals.icu** ni con ninguna otra plataforma: no hay un acuerdo publicado
 sobre ellos y esta versión no se ha probado con ninguna. Quien quiera
 reprocesar una actividad debe leer los campos de desarrollador por nombre
@@ -241,6 +241,8 @@ bajar a Auditoría con el ajuste y anotarlo aquí.
 | 5  | `time_below_vt1_s` | UINT32 | s      | Segundos válidos con alfa1 por debajo de VT1 (por defecto 0,75). |
 | 6  | `time_below_vt2_s` | UINT32 | s      | Segundos válidos con alfa1 por debajo de VT2 (por defecto 0,50). |
 | 7  | `valid_pct`        | FLOAT  | %      | Segundos con alfa1 válido sobre los segundos con el cronómetro en marcha. |
+| 12 | `warmup_a1`        | FLOAT  | -      | DFA alfa1 medio limpio del calentamiento submáximo (`t ∈ [180, 720] s`, ≥ 6 evaluaciones `!transitional`, artefactos < 3 %; sin valor si no se fijó). |
+| 13 | `warmup_readiness` | FLOAT  | pts    | Puntuación de preparación de calentamiento (0–100) frente a la línea base personal ajustada por FC (sin valor durante calibración o si no se fijó). |
 
 ## LAP (una vez por vuelta; descartados los primeros 120 s de cada vuelta)
 

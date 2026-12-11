@@ -41,6 +41,12 @@ module AlertMode {
     const VT1_VT2 = 2;
 }
 
+module ReadinessMode {
+    const OFF = 0;
+    const AUTO = 1;
+    const LAB = 2;
+}
+
 // A snapshot of the user settings, read once (and again when the app is told
 // they changed) so compute() never touches Properties.
 class SettingsData {
@@ -61,6 +67,11 @@ class SettingsData {
     public var powerAvgS as Number = 3;
     // Minutes of alpha1 evaluations averaged for the rolling alpha1.
     public var alphaAvgMin as Number = 3;
+    // Live warm-up readiness mode & optional Lab-calibrated baseline.
+    public var readinessMode as Number = ReadinessMode.AUTO;
+    public var warmupBaseA1 as Float = 0.0f;
+    public var warmupBaseHr as Number = 0;
+    public var hrVt1Cap as Number = 0;
 
     public function initialize() {
     }
@@ -85,6 +96,10 @@ class SettingsData {
 module Settings {
     const KEY_LAST_ANT = "lastAnt";
     const KEY_LAST_BLE = "lastBle";
+    const KEY_RD_BASE_A1 = "rdBaseA1";
+    const KEY_RD_BASE_HR = "rdBaseHr";
+    const KEY_RD_BASE_VAR = "rdBaseVar";
+    const KEY_RD_COUNT = "rdCount";
 
     function number(key as String, fallback as Number) as Number {
         try {
@@ -146,6 +161,11 @@ module Settings {
         s.metricsMode = number("metricsMode", MetricsMode.AUTO);
         s.powerAvgS = clampInt(number("powerAvgS", 3), 1, Limits.POWER_BUF);
         s.alphaAvgMin = clampInt(number("alphaAvgMin", 3), 1, 10);
+        s.readinessMode = clampInt(
+            number("readinessMode", ReadinessMode.AUTO), 0, 2);
+        s.warmupBaseA1 = clamp(decimal("warmupBaseA1", 0.0f), 0.0f, 1.60f);
+        s.warmupBaseHr = clampInt(number("warmupBaseHr", 0), 0, 210);
+        s.hrVt1Cap = clampInt(number("hrVt1Cap", 0), 0, 220);
         return s;
     }
 
@@ -187,6 +207,62 @@ module Settings {
                 Storage.setValue(KEY_LAST_BLE, name);
             } catch (ex) {
             }
+        }
+    }
+
+    function getRdBaseA1() as Float {
+        try {
+            var v = Storage.getValue(KEY_RD_BASE_A1);
+            if (v instanceof Float || v instanceof Number || v instanceof Double) {
+                return v.toFloat();
+            }
+        } catch (ex) {
+        }
+        return 0.0f;
+    }
+
+    function getRdBaseHr() as Float {
+        try {
+            var v = Storage.getValue(KEY_RD_BASE_HR);
+            if (v instanceof Float || v instanceof Number || v instanceof Double) {
+                return v.toFloat();
+            }
+        } catch (ex) {
+        }
+        return 0.0f;
+    }
+
+    function getRdBaseVar() as Float {
+        try {
+            var v = Storage.getValue(KEY_RD_BASE_VAR);
+            if (v instanceof Float || v instanceof Number || v instanceof Double) {
+                var f = v.toFloat();
+                return (f > 0.0f) ? f : 0.0025f;
+            }
+        } catch (ex) {
+        }
+        return 0.0025f;
+    }
+
+    function getRdCount() as Number {
+        try {
+            var v = Storage.getValue(KEY_RD_COUNT);
+            if (v instanceof Number) {
+                return v;
+            }
+        } catch (ex) {
+        }
+        return 0;
+    }
+
+    function setRdBaseline(baseA1 as Float, baseHr as Float,
+                           baseVar as Float, count as Number) as Void {
+        try {
+            Storage.setValue(KEY_RD_BASE_A1, baseA1);
+            Storage.setValue(KEY_RD_BASE_HR, baseHr);
+            Storage.setValue(KEY_RD_BASE_VAR, baseVar);
+            Storage.setValue(KEY_RD_COUNT, count);
+        } catch (ex) {
         }
     }
 }

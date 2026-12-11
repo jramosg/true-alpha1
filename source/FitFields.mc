@@ -28,7 +28,8 @@ import Toybox.WatchUi;
 // Second": with Smart Recording the records in between, and their arrays, are
 // never written.
 // SESSION (written once at the end, refreshed every few seconds):
-//   4 alpha1_avg, 5 time_below_vt1_s, 6 time_below_vt2_s, 7 valid_pct
+//   4 alpha1_avg, 5 time_below_vt1_s, 6 time_below_vt2_s, 7 valid_pct,
+//  12 warmup_a1, 13 warmup_readiness
 // LAP (written once t_lap >= 120 s, reset on onTimerLap()):
 //   9 lap_alpha1_avg, 10 lap_alpha1_end
 //
@@ -57,6 +58,8 @@ class FitFields {
     private var _validPct as FitContributor.Field? = null;
     private var _lapAvg as FitContributor.Field? = null;
     private var _lapEnd as FitContributor.Field? = null;
+    private var _warmupA1 as FitContributor.Field? = null;
+    private var _warmupRdy as FitContributor.Field? = null;
 
     // The staged beats in whole ms: only for the unit tests (stagedRr()), not
     // written to the FIT since rr_ticks replaced rr_ms.
@@ -129,6 +132,10 @@ class FitFields {
                 FitContributor.DATA_TYPE_FLOAT, lap);
             _lapEnd = field.createField("lap_alpha1_end", 10,
                 FitContributor.DATA_TYPE_FLOAT, lap);
+            _warmupA1 = field.createField("warmup_a1", 12,
+                FitContributor.DATA_TYPE_FLOAT, ses);
+            _warmupRdy = field.createField("warmup_readiness", 13,
+                FitContributor.DATA_TYPE_FLOAT, ses);
             writeLap(Limits.FIT_NONE, Limits.FIT_NONE);
         } catch (ex) {
             _failures += 1;
@@ -167,7 +174,8 @@ class FitFields {
     // For the debug log: "fields created / calls that threw".
     public function summary() as String {
         var made = [_alpha1, _artifact, _flag, _ticks, _trans, _avg,
-                    _belowVt1, _belowVt2, _validPct, _lapAvg, _lapEnd];
+                    _belowVt1, _belowVt2, _validPct, _lapAvg, _lapEnd,
+                    _warmupA1, _warmupRdy];
         var n = 0;
         for (var i = 0; i < made.size(); i += 1) {
             n += (made[i] != null) ? 1 : 0;
@@ -262,8 +270,11 @@ class FitFields {
     }
 
     public function writeSession(avg as Float, belowVt1 as Number,
-                                 belowVt2 as Number, validPct as Float)
+                                 belowVt2 as Number, validPct as Float,
+                                 warmupA1 as Float, warmupReadiness as Float)
             as Void {
+        warmupA1 = fitValue(warmupA1);
+        warmupReadiness = fitValue(warmupReadiness);
         try {
             var a = _avg;
             var b1 = _belowVt1;
@@ -274,6 +285,14 @@ class FitFields {
                 b1.setData(belowVt1);
                 b2.setData(belowVt2);
                 v.setData(validPct);
+            }
+            var wa = _warmupA1;
+            if (wa != null) {
+                wa.setData(warmupA1);
+            }
+            var wr = _warmupRdy;
+            if (wr != null) {
+                wr.setData(warmupReadiness);
             }
         } catch (ex) {
             _failures += 1;

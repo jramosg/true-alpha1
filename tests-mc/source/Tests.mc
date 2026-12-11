@@ -1522,3 +1522,40 @@ function t_engine_warmup_remaining(logger as Test.Logger) as Boolean {
     t.num("after hard gap warmup", e.getWarmupRemainingSec(), 120);
     return t.report("engine_warmup_remaining", logger);
 }
+
+(:test)
+function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
+    var t = new Tally();
+    // Exact parity with Python readiness.submax_z_to_score()
+    t.near("z=0.0", WarmupReadiness.zToScore(0.0f), 78.0f, 0.01f);
+    t.near("z=+1.0", WarmupReadiness.zToScore(1.0f), 90.12f, 0.05f);
+    t.near("z=-1.0", WarmupReadiness.zToScore(-1.0f), 50.14f, 0.05f);
+    t.near("z=-2.0", WarmupReadiness.zToScore(-2.0f), 36.95f, 0.05f);
+
+    var r = new WarmupReadiness();
+    var cfg = new SettingsData();
+    cfg.readinessMode = ReadinessMode.LAB;
+    cfg.warmupBaseA1 = 1.00f;
+    cfg.warmupBaseHr = 135;
+    cfg.hrVt1Cap = 155;
+    r.configure(cfg);
+
+    // Rejected before 180 s, transitional, high artifacts, or HR above cap
+    t.num("too early", r.onEval(120, 120, 1.00f, 0.5f, false, 135) ? 1 : 0, 0);
+    t.num("transitional", r.onEval(200, 200, 1.00f, 0.5f, true, 135) ? 1 : 0, 0);
+    t.num("artifacts", r.onEval(210, 210, 1.00f, 3.5f, false, 135) ? 1 : 0, 0);
+    t.num("hr above cap", r.onEval(220, 220, 1.00f, 0.5f, false, 165) ? 1 : 0, 0);
+    t.num("not locked yet", r.isLocked() ? 1 : 0, 0);
+
+    // 5 clean evals still unlocked; 6th locks with exact baseline score 78.0
+    for (var i = 0; i < 5; i += 1) {
+        t.num("eval " + i, r.onEval(240 + i * 10, 240 + i * 10, 1.00f, 0.5f, false, 135) ? 1 : 0, 0);
+    }
+    t.num("6th eval locks", r.onEval(300, 300, 1.00f, 0.5f, false, 135) ? 1 : 0, 1);
+    t.num("locked", r.isLocked() ? 1 : 0, 1);
+    t.near("warmup_a1", r.getWarmupA1(), 1.00f, 0.001f);
+    t.near("baseline score", r.getScore(), 78.0f, 0.05f);
+    t.num("shown within hold", r.shouldShow(330) ? 1 : 0, 1);
+    t.num("hidden after hold", r.shouldShow(380) ? 1 : 0, 0);
+    return t.report("warmup_readiness_parity", logger);
+}

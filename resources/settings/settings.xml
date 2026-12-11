@@ -48,6 +48,22 @@
         <setting propertyKey="@Properties.alphaAvgMin" title="@Strings.SetAlphaAvgMin">
             <settingConfig type="numeric" min="1" max="10"/>
         </setting>
+        <setting propertyKey="@Properties.readinessMode" title="@Strings.SetReadinessMode">
+            <settingConfig type="list">
+                <listEntry value="0">@Strings.SetReadinessOff</listEntry>
+                <listEntry value="1">@Strings.SetReadinessAuto</listEntry>
+                <listEntry value="2">@Strings.SetReadinessLab</listEntry>
+            </settingConfig>
+        </setting>
+        <setting propertyKey="@Properties.warmupBaseA1" title="@Strings.SetWarmupBaseA1">
+            <settingConfig type="numeric" min="0.00" max="1.60"/>
+        </setting>
+        <setting propertyKey="@Properties.warmupBaseHr" title="@Strings.SetWarmupBaseHr">
+            <settingConfig type="numeric" min="0" max="210"/>
+        </setting>
+        <setting propertyKey="@Properties.hrVt1Cap" title="@Strings.SetHrVt1Cap">
+            <settingConfig type="numeric" min="0" max="220"/>
+        </setting>
         <setting propertyKey="@Properties.paceMode" title="@Strings.SetPaceMode">
             <settingConfig type="list">
                 <listEntry value="0">@Strings.SetShowPace</listEntry>

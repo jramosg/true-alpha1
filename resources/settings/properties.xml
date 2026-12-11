@@ -14,5 +14,9 @@
         <property id="metricsMode" type="number">0</property>
         <property id="powerAvgS" type="number">3</property>
         <property id="alphaAvgMin" type="number">3</property>
+        <property id="readinessMode" type="number">1</property>
+        <property id="warmupBaseA1" type="float">0.0</property>
+        <property id="warmupBaseHr" type="number">0</property>
+        <property id="hrVt1Cap" type="number">0</property>
     </properties>
 </resources>

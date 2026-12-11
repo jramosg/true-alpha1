@@ -11,5 +11,7 @@
         <fitField id="9" displayInActivityLaps="true" sortOrder="9" precision="2" dataLabel="@Strings.FitLapAlpha1AvgLabel" unitLabel="@Strings.UnitAlpha1"/>
         <fitField id="10" displayInActivityLaps="true" sortOrder="10" precision="2" dataLabel="@Strings.FitLapAlpha1EndLabel" unitLabel="@Strings.UnitAlpha1"/>
         <fitField id="11" sortOrder="11" precision="0" dataLabel="@Strings.FitRrTicksLabel" unitLabel="@Strings.UnitTicks"/>
+        <fitField id="12" displayInActivitySummary="true" sortOrder="12" precision="2" dataLabel="@Strings.FitWarmupA1Label" unitLabel="@Strings.UnitAlpha1"/>
+        <fitField id="13" displayInActivitySummary="true" sortOrder="13" precision="0" dataLabel="@Strings.FitWarmupRdyLabel" unitLabel="@Strings.UnitScore"/>
     </fitContributions>
 </resources>

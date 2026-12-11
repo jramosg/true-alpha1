@@ -346,16 +346,17 @@ def check_fit(en):
     mc = re.findall(r'createField\(\s*"(\w+)",\s*(\d+),\s*FitContributor\.DATA_TYPE_(\w+)', src)
     ids = sorted(int(i) for _, i, _ in mc)
     # Id 2 (rr_ms) is reserved: it was written by the builds before rr_ticks and is never reused.
-    if xml_ids != ids or ids != [i for i in range(12) if i != 2]:
-        fail(f"FIT ids differ: fitcontributions.xml {xml_ids}, FitFields.mc {ids} (expected 0..11 without the reserved 2)")
+    if xml_ids != ids or ids != [i for i in range(14) if i != 2]:
+        fail(f"FIT ids differ: fitcontributions.xml {xml_ids}, FitFields.mc {ids} (expected 0..13 without the reserved 2)")
     else:
-        ok(f"FIT field ids 0..{len(ids)} (2 reserved) match between fitcontributions.xml and FitFields.mc")
+        ok(f"FIT field ids 0..{max(ids)} (2 reserved) match between fitcontributions.xml and FitFields.mc")
     check_fit_size()
     names = [n for n, _, _ in mc]
     if len(set(names)) != len(names):
         fail("duplicate FIT field names")
     expect = {"alpha1", "artifact_pct", "rr_flag", "rr_ticks", "transitional", "alpha1_avg",
-              "time_below_vt1_s", "time_below_vt2_s", "valid_pct", "lap_alpha1_avg", "lap_alpha1_end"}
+              "time_below_vt1_s", "time_below_vt2_s", "valid_pct", "lap_alpha1_avg", "lap_alpha1_end",
+              "warmup_a1", "warmup_readiness"}
     if len(set(ids)) != len(ids) or len(set(xml_ids)) != len(xml_ids):
         fail("FIT field ids are not unique")
     if {n: t for n, _, t in mc}.get("transitional") != "UINT8":
@@ -410,6 +411,7 @@ def check_sources():
         "Alpha1App.mc", "Alpha1Field.mc", "Alpha1Engine.mc", "AntHrmReceiver.mc",
         "BleHrmReceiver.mc", "SensorManager.mc", "RrQueue.mc", "FitFields.mc",
         "Layouts.mc", "FieldState.mc", "Settings.mc", "ReplaySource.mc", "Limits.mc",
+        "WarmupReadiness.mc",
     }
     # Tests and their data live outside source/, only test.jungle sees them.
     stray = [n for n in files if "Harness" in n or "Vectors" in n or n.startswith("Tests")]
