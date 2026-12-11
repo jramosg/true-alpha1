@@ -37,6 +37,12 @@
         <string id="LabelSpeedShort">SPD</string>
         <string id="LabelReadiness">RDY</string>
         <string id="StatusRdyCal">CAL</string>
+        <string id="AlertRdyTitle">READINESS</string>
+        <string id="AlertRdyPrime">PRIME · GO</string>
+        <string id="AlertRdyReady">READY · OK</string>
+        <string id="AlertRdyCaution">CAP · A1 &gt;= 0.75</string>
+        <string id="AlertRdyRecover">RECOVER · Z1</string>
+        <string id="AlertRdyCalDesc">CALIBRATING</string>
         <string id="UnitScore">pts</string>
 
         <!-- FIT developer fields -->

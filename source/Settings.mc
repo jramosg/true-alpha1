@@ -100,6 +100,7 @@ module Settings {
     const KEY_RD_BASE_HR = "rdBaseHr";
     const KEY_RD_BASE_VAR = "rdBaseVar";
     const KEY_RD_COUNT = "rdCount";
+    const KEY_RD_LAST_TS = "rdLastTs";
 
     function number(key as String, fallback as Number) as Number {
         try {
@@ -255,13 +256,28 @@ module Settings {
         return 0;
     }
 
+    function getRdLastTs() as Number {
+        try {
+            var v = Storage.getValue(KEY_RD_LAST_TS);
+            if (v instanceof Number) {
+                return v;
+            }
+        } catch (ex) {
+        }
+        return 0;
+    }
+
     function setRdBaseline(baseA1 as Float, baseHr as Float,
-                           baseVar as Float, count as Number) as Void {
+                           baseVar as Float, count as Number,
+                           lastTs as Number) as Void {
         try {
             Storage.setValue(KEY_RD_BASE_A1, baseA1);
             Storage.setValue(KEY_RD_BASE_HR, baseHr);
             Storage.setValue(KEY_RD_BASE_VAR, baseVar);
             Storage.setValue(KEY_RD_COUNT, count);
+            if (lastTs > 0) {
+                Storage.setValue(KEY_RD_LAST_TS, lastTs);
+            }
         } catch (ex) {
         }
     }

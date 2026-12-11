@@ -37,6 +37,12 @@
         <string id="LabelSpeedShort">VEL</string>
         <string id="LabelReadiness">RDY</string>
         <string id="StatusRdyCal">CAL</string>
+        <string id="AlertRdyTitle">PREPARACIÓN</string>
+        <string id="AlertRdyPrime">ÓPTIMO · CALIDAD</string>
+        <string id="AlertRdyReady">PREPARADO · OK</string>
+        <string id="AlertRdyCaution">TOPE · A1 &gt;= 0.75</string>
+        <string id="AlertRdyRecover">RECUPERAR · Z1</string>
+        <string id="AlertRdyCalDesc">CALIBRANDO</string>
         <string id="UnitScore">pts</string>
 
         <!-- FIT developer fields -->

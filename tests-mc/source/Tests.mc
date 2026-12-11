@@ -1557,5 +1557,21 @@ function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
     t.near("baseline score", r.getScore(), 78.0f, 0.05f);
     t.num("shown within hold", r.shouldShow(330) ? 1 : 0, 1);
     t.num("hidden after hold", r.shouldShow(380) ? 1 : 0, 0);
+    t.num("tier ready", r.tierCode(), 2);
+
+    // Split-session protection (warm-up + separate 3x10' within 6 hours)
+    var r2 = new WarmupReadiness();
+    r2.configure(cfg);
+    r2.setLastBaseTsForTest(1000000, 1001800); // 30 min later -> suppressed
+    t.num("split suppressed", r2.isSuppressed() ? 1 : 0, 1);
+    for (var j = 0; j < 8; j += 1) {
+        t.num("suppressed eval " + j,
+              r2.onEval(240 + j * 10, 240 + j * 10, 0.70f, 0.5f, false, 135) ? 1 : 0, 0);
+    }
+    t.num("stays unlocked while suppressed", r2.isLocked() ? 1 : 0, 0);
+
+    // Next day (24 h later) -> active again
+    r2.setLastBaseTsForTest(1000000, 1086400);
+    t.num("next day active", r2.isSuppressed() ? 1 : 0, 0);
     return t.report("warmup_readiness_parity", logger);
 }

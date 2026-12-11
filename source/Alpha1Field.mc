@@ -218,6 +218,15 @@ class Alpha1Field extends WatchUi.DataField {
         s.sLabelReadiness = WatchUi.loadResource(Rez.Strings.LabelReadiness)
             as String;
         s.sRdyCal = WatchUi.loadResource(Rez.Strings.StatusRdyCal) as String;
+        s.sRdyTitle = WatchUi.loadResource(Rez.Strings.AlertRdyTitle) as String;
+        s.sRdyPrime = WatchUi.loadResource(Rez.Strings.AlertRdyPrime) as String;
+        s.sRdyReady = WatchUi.loadResource(Rez.Strings.AlertRdyReady) as String;
+        s.sRdyCaution = WatchUi.loadResource(Rez.Strings.AlertRdyCaution)
+            as String;
+        s.sRdyRecover = WatchUi.loadResource(Rez.Strings.AlertRdyRecover)
+            as String;
+        s.sRdyCalDesc = WatchUi.loadResource(Rez.Strings.AlertRdyCalDesc)
+            as String;
         s.statusText = s.sSearching;
     }
 
@@ -474,9 +483,11 @@ class Alpha1Field extends WatchUi.DataField {
             var lockedNow = _readiness.onEval(
                 _timerSec, _seconds, a, _engine.getArtifactPct(),
                 _engine.isTransitional(), hrNow);
-            if (lockedNow && _cfg.alertMode != AlertMode.OFF
-                    && !_readiness.isCalibrating()) {
-                triggerAlert(false);
+            if (lockedNow) {
+                showReadinessAlert();
+                if (_cfg.alertMode != AlertMode.OFF) {
+                    triggerAlert(false);
+                }
             }
         }
     }
@@ -829,6 +840,44 @@ class Alpha1Field extends WatchUi.DataField {
     (:release)
     private function cadenceOf(info as Activity.Info) as Number? {
         return info.currentCadence;
+    }
+
+    // Native Garmin DataFieldAlert banner (Performance Condition style),
+    // shown once when warm-up readiness locks — even on other data screens.
+    private function showReadinessAlert() as Void {
+        if (!(self has :showAlert)) {
+            return;
+        }
+        try {
+            var st = _st;
+            var tier = _readiness.tierCode();
+            var valText = "";
+            var tierText = "";
+            if (tier == 0) {
+                var nextCount = _readiness.getBaseCount() + 1;
+                valText = nextCount + "/3";
+                tierText = st.sRdyCalDesc;
+            } else {
+                valText = (_readiness.getScore() + 0.5f).toNumber().toString();
+                if (tier == 1) {
+                    tierText = st.sRdyPrime;
+                } else if (tier == 2) {
+                    tierText = st.sRdyReady;
+                } else if (tier == 3) {
+                    tierText = st.sRdyCaution;
+                } else {
+                    tierText = st.sRdyRecover;
+                }
+            }
+            var detail = st.sAlphaShort + " "
+                + _readiness.getWarmupA1().format("%.2f") + " · "
+                + (_readiness.getWarmupHr() + 0.5f).toNumber() + " "
+                + st.sUnitBpm;
+            showAlert(new ReadinessAlert(
+                st.sRdyTitle, valText, tierText, detail,
+                _readiness.accentColor()));
+        } catch (ex) {
+        }
     }
 
     (:debug)

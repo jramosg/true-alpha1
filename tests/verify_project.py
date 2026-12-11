@@ -411,7 +411,7 @@ def check_sources():
         "Alpha1App.mc", "Alpha1Field.mc", "Alpha1Engine.mc", "AntHrmReceiver.mc",
         "BleHrmReceiver.mc", "SensorManager.mc", "RrQueue.mc", "FitFields.mc",
         "Layouts.mc", "FieldState.mc", "Settings.mc", "ReplaySource.mc", "Limits.mc",
-        "WarmupReadiness.mc",
+        "WarmupReadiness.mc", "ReadinessAlert.mc",
     }
     # Tests and their data live outside source/, only test.jungle sees them.
     stray = [n for n in files if "Harness" in n or "Vectors" in n or n.startswith("Tests")]
