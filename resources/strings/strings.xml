@@ -109,6 +109,7 @@
         <string id="SetReadinessLab">Lab baseline (manual)</string>
         <string id="SetWarmupBaseA1">Lab warm-up baseline alpha1 (0 = auto)</string>
         <string id="SetWarmupBaseHr">Lab warm-up baseline HR (bpm, 0 = auto)</string>
+        <string id="SetWarmupBaseSd">Lab warm-up baseline SD (0 = 0.08)</string>
         <string id="SetHrVt1Cap">Warm-up HR ceiling / HRVT1 (bpm, 0 = 160)</string>
     </strings>
 </resources>

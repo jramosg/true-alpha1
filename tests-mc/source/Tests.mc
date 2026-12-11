@@ -1537,8 +1537,10 @@ function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
     cfg.readinessMode = ReadinessMode.LAB;
     cfg.warmupBaseA1 = 1.00f;
     cfg.warmupBaseHr = 135;
+    cfg.warmupBaseSd = 0.05f;
     cfg.hrVt1Cap = 155;
     r.configure(cfg);
+    r.setLastBaseTsForTest(0, 1000000);
 
     // Rejected before 180 s, transitional, high artifacts, or HR above cap
     t.num("too early", r.onEval(120, 120, 1.00f, 0.5f, false, 135) ? 1 : 0, 0);
@@ -1559,6 +1561,19 @@ function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
     t.num("hidden after hold", r.shouldShow(380) ? 1 : 0, 0);
     t.num("tier ready", r.tierCode(), 2);
 
+    // L1: profile change after lock must be ignored
+    r.setBikeProfile(true);
+    t.num("profile frozen after lock", r.isBikeProfile() ? 1 : 0, 0);
+
+    // H3: custom Lab SD (0.05) -> -0.05 residual gives z = -1.0 -> score ~50.14
+    var rSd = new WarmupReadiness();
+    rSd.configure(cfg);
+    rSd.setLastBaseTsForTest(0, 1000000);
+    for (var s = 0; s < 6; s += 1) {
+        rSd.onEval(240 + s * 10, 240 + s * 10, 0.95f, 0.5f, false, 135);
+    }
+    t.near("lab sd z=-1.0 score", rSd.getScore(), 50.14f, 0.1f);
+
     // Split-session protection (warm-up + separate 3x10' within 6 hours)
     var r2 = new WarmupReadiness();
     r2.configure(cfg);
@@ -1574,33 +1589,46 @@ function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
     r2.setLastBaseTsForTest(1000000, 1086400);
     t.num("next day active", r2.isSuppressed() ? 1 : 0, 0);
 
-    // Steep running slope (> 6%) is skipped; cycling with watts is not skipped
+    // L2: slow steep running climb (< 15m/eval) & descent (> 6%) are both skipped
     var r3 = new WarmupReadiness();
     r3.configure(cfg);
     r3.setLastBaseTsForTest(0, 1000000);
-    for (var k = 0; k < 8; k += 1) {
-        var d = (k * 30).toFloat();
-        var alt = (k * 3.0f); // +10% climb
+    for (var k = 0; k < 12; k += 1) {
+        var d = (k * 8).toFloat();
+        var alt = (k * 0.8f); // +10% slow climb (8m/eval -> cumulative 16m >= 15m)
         r3.onEvalWithTerrain(240 + k * 10, 240 + k * 10, 0.80f, 0.5f, false, 135, alt, d, false);
     }
-    t.num("steep run climb skipped", r3.isLocked() ? 1 : 0, 0);
+    // At most 1st seed eval + 1 intermediate eval accepted, never reaches 6
+    t.num("slow steep run climb skipped", r3.isLocked() ? 1 : 0, 0);
 
-    // Acute hypoxic altitude (>= 1600 m and >= +600 m above home) vs acclimatized resident
+    // Acute hypoxic altitude (>= 1600 m and >= +600 m above home) vs acclimatized
     var r4 = new WarmupReadiness();
     r4.configure(cfg);
     r4.setLastBaseTsForTest(0, 1000000);
     r4.setBaseAltForTest(100.0f);
+    r4.setAltCampForTest(0);
     for (var m = 0; m < 6; m += 1) {
-        r4.onEvalWithTerrain(240 + m * 10, 240 + m * 10, 0.90f, 0.5f, false, 135, 2150.0f, (m * 40).toFloat(), true);
+        r4.onEvalWithTerrain(240 + m * 10, 240 + m * 10, 0.90f, 0.5f, false, 135, 2150.0f, ((m + 1) * 40).toFloat(), true);
     }
     t.num("acute hypoxia detected", r4.isHypoxic() ? 1 : 0, 1);
+
+    // M3: after 12 altitude camp sessions, hypoxia clears for acclimatized athlete
+    var rCamp = new WarmupReadiness();
+    rCamp.configure(cfg);
+    rCamp.setLastBaseTsForTest(0, 1000000);
+    rCamp.setBaseAltForTest(100.0f);
+    rCamp.setAltCampForTest(12);
+    for (var mc = 0; mc < 6; mc += 1) {
+        rCamp.onEvalWithTerrain(240 + mc * 10, 240 + mc * 10, 0.94f, 0.5f, false, 135, 2150.0f, ((mc + 1) * 40).toFloat(), true);
+    }
+    t.num("12-day camp acclimatized", rCamp.isHypoxic() ? 1 : 0, 0);
 
     var r5 = new WarmupReadiness();
     r5.configure(cfg);
     r5.setLastBaseTsForTest(0, 1000000);
     r5.setBaseAltForTest(1800.0f);
     for (var n = 0; n < 6; n += 1) {
-        r5.onEvalWithTerrain(240 + n * 10, 240 + n * 10, 0.98f, 0.5f, false, 135, 2150.0f, (n * 40).toFloat(), true);
+        r5.onEvalWithTerrain(240 + n * 10, 240 + n * 10, 0.98f, 0.5f, false, 135, 2150.0f, ((n + 1) * 40).toFloat(), true);
     }
     t.num("acclimatized resident not hypoxic", r5.isHypoxic() ? 1 : 0, 0);
 

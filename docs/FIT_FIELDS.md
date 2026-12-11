@@ -242,7 +242,7 @@ bajar a Auditoría con el ajuste y anotarlo aquí.
 | 6  | `time_below_vt2_s` | UINT32 | s      | Segundos válidos con alfa1 por debajo de VT2 (por defecto 0,50). |
 | 7  | `valid_pct`        | FLOAT  | %      | Segundos con alfa1 válido sobre los segundos con el cronómetro en marcha. |
 | 12 | `warmup_a1`        | FLOAT  | -      | DFA alfa1 medio limpio del calentamiento submáximo (`t ∈ [180, 720] s`, ≥ 6 evaluaciones `!transitional`, artefactos < 3 %; sin valor si no se fijó). |
-| 13 | `warmup_readiness` | FLOAT  | pts    | Puntuación de preparación de calentamiento (0–100) frente a la línea base personal ajustada por FC (sin valor durante calibración o si no se fijó). |
+| 13 | `warmup_readiness` | FLOAT  | pts    | Puntuación de preparación de calentamiento (5–96) frente a la línea base personal ajustada por FC (sin valor durante calibración o si no se fijó). |
 
 ## LAP (una vez por vuelta; descartados los primeros 120 s de cada vuelta)
 

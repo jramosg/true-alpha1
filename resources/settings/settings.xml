@@ -61,8 +61,11 @@
         <setting propertyKey="@Properties.warmupBaseHr" title="@Strings.SetWarmupBaseHr">
             <settingConfig type="numeric" min="0" max="210"/>
         </setting>
+        <setting propertyKey="@Properties.warmupBaseSd" title="@Strings.SetWarmupBaseSd">
+            <settingConfig type="numeric" min="0.0" max="0.30"/>
+        </setting>
         <setting propertyKey="@Properties.hrVt1Cap" title="@Strings.SetHrVt1Cap">
-            <settingConfig type="numeric" min="0" max="220"/>
+            <settingConfig type="numeric" min="0" max="210"/>
         </setting>
         <setting propertyKey="@Properties.paceMode" title="@Strings.SetPaceMode">
             <settingConfig type="list">

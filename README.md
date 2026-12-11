@@ -218,8 +218,8 @@ Handheld GPS units are out of scope. The Edge targets are listed above.
   (same number of beats) but not missed- or extra-beat ones, which lowered the
   false flags on real resting recordings from 30 to 18; the pre-registered
   criterion for the held-out artifact interval was not met, see CHANGELOG.
-* No respiration rate, power, readiness, or automatic threshold detection in
-  v1.0.0 (see [docs/FUTURE_IMPROVEMENTS.md](docs/FUTURE_IMPROVEMENTS.md)).
+* No respiration rate or automatic threshold detection yet
+  (see [docs/FUTURE_IMPROVEMENTS.md](docs/FUTURE_IMPROVEMENTS.md)).
 * Further reading: [docs/STORE_LISTING.md](docs/STORE_LISTING.md) (Connect IQ
   Store copy & comparison), [docs/METHODS.md](docs/METHODS.md) (Monkey C engine
   vs `SPEC.md`), [docs/VALIDATION.md](docs/VALIDATION.md) (test evidence and

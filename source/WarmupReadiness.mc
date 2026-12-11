@@ -5,41 +5,45 @@ import Toybox.Time;
 
 // Live submaximal warm-up DFA alpha1 readiness tracker.
 //
-// Implements the exact same physiological protocol and HR-adjusted residual
-// scoring curve as TrueAlpha1 Lab (`session_readiness.py` + `readiness.py`):
+// Implements the shared physiological protocol and HR-adjusted residual
+// scoring curve with TrueAlpha1 Lab (`session_readiness.py` + `readiness.py`):
 // - Active window: timerSec in [180, 720] (minutes 3..12 of the session)
 // - Quality gate : valid, !transitional, artifactPct < 3%, HR in [100, hrCap]
 // - Locks once 6 clean evaluations are collected, refines until minute 12
-// - Split-session protection: if a warm-up was already committed within the
-//   last 6 hours (e.g. saved warm-up followed by a separate 3x10' workout),
-//   the second activity is ignored so fatigued intervals never pollute the
-//   fresh warm-up baseline or re-trigger a false alert
+// - Split-session protection: evaluated lazily on the first eval after 180 s;
+//   if a warm-up was already committed within the last 6 hours (e.g. saved
+//   warm-up followed by a separate 3x10' workout or bike->run brick), the
+//   second activity is suppressed so fatigued intervals never pollute the
+//   baseline or re-trigger a false alert
 // - Pure scalar state (< 1 KB RAM, zero hot-path allocations)
 class WarmupReadiness {
     private const WIN_START_S = 180;
     private const WIN_END_S = 720;
+    // Minimum elapsed moving time required to commit on activity reset/save
+    // (prevents false-start discards while keeping 8-10 min warm-up splits).
+    private const MIN_FINISH_COMMIT_S = 420;
     private const MIN_EVALS = 6;
     private const MIN_HR = 100;
     private const DEFAULT_HR_CAP = 160;
     private const MAX_ART_PCT = 3.0f;
     private const HR_SLOPE = -0.005f;
     private const SD_FLOOR = 0.05f;
+    private const DEFAULT_LAB_SD = 0.08f;
     private const EWMA_ALPHA = 0.20f;
     private const MIN_BASE_SESSIONS = 3;
     private const DISPLAY_HOLD_S = 60;
-    // Split-session cooldown: 6 hours (21600 s).
     public const SPLIT_COOLDOWN_S = 21600;
-    // Max slope for on-foot warm-up evaluations (6% = 0.06 rise/run).
     private const MAX_RUN_GRADE = 0.06f;
     private const MIN_GRADE_DIST_M = 15.0f;
-    // Acute altitude hypoxia guard: >= 1600 m and >= +600 m above home baseline.
     private const ALT_HYPOXIC_M = 1600.0f;
     private const ALT_DELTA_M = 600.0f;
+    private const ALT_CAMP_ACCLIM = 12;
     private const ALT_UNSET = -9999.0f;
 
     private var _mode as Number = ReadinessMode.AUTO;
     private var _labBaseA1 as Float = 0.0f;
     private var _labBaseHr as Number = 0;
+    private var _labBaseSd as Float = 0.0f;
     private var _hrCap as Number = DEFAULT_HR_CAP;
     private var _bikeProfile as Boolean = false;
 
@@ -48,6 +52,7 @@ class WarmupReadiness {
     private var _baseHr as Float = 0.0f;
     private var _baseVar as Float = 0.0025f;
     private var _baseAlt as Float = ALT_UNSET;
+    private var _altCamp as Number = 0;
     private var _baseCount as Number = 0;
     private var _lastBaseTs as Number = 0;
 
@@ -57,13 +62,15 @@ class WarmupReadiness {
     private var _sumAlt as Float = 0.0f;
     private var _altCount as Number = 0;
     private var _count as Number = 0;
+    private var _maxTimerSec as Number = 0;
+    private var _splitChecked as Boolean = false;
     private var _locked as Boolean = false;
     private var _frozen as Boolean = false;
     private var _persisted as Boolean = false;
     private var _suppressed as Boolean = false;
     private var _hypoxic as Boolean = false;
     private var _lockSec as Number = -1;
-    // Previous evaluation altitude / distance for on-foot slope gating
+    // Reference point for cumulative-distance on-foot slope gating
     private var _prevAlt as Float? = null;
     private var _prevDist as Float = -1.0f;
 
@@ -77,7 +84,6 @@ class WarmupReadiness {
 
     public function initialize() {
         loadBaseline();
-        checkSplitSession(nowEpochSec());
     }
 
     private function nowEpochSec() as Number {
@@ -89,6 +95,7 @@ class WarmupReadiness {
     }
 
     public function checkSplitSession(nowTs as Number) as Void {
+        _splitChecked = true;
         if (_lastBaseTs > 0 && nowTs >= _lastBaseTs
                 && (nowTs - _lastBaseTs) < SPLIT_COOLDOWN_S) {
             _suppressed = true;
@@ -97,15 +104,21 @@ class WarmupReadiness {
         }
     }
 
-    // Test hook to exercise split-session cooldown without touching Storage.
-    public function setLastBaseTsForTest(lastTs as Number, nowTs as Number) as Void {
+    (:debug)
+    public function setLastBaseTsForTest(lastTs as Number,
+                                         nowTs as Number) as Void {
         _lastBaseTs = lastTs;
         checkSplitSession(nowTs);
     }
 
-    // Test hook to set home altitude baseline without touching Storage.
+    (:debug)
     public function setBaseAltForTest(baseAlt as Float) as Void {
         _baseAlt = baseAlt;
+    }
+
+    (:debug)
+    public function setAltCampForTest(campDays as Number) as Void {
+        _altCamp = campDays;
     }
 
     public function isSuppressed() as Boolean {
@@ -124,6 +137,7 @@ class WarmupReadiness {
         _mode = cfg.readinessMode;
         _labBaseA1 = cfg.warmupBaseA1;
         _labBaseHr = cfg.warmupBaseHr;
+        _labBaseSd = cfg.warmupBaseSd;
         _hrCap = (cfg.hrVt1Cap >= 110 && cfg.hrVt1Cap <= 210)
             ? cfg.hrVt1Cap : DEFAULT_HR_CAP;
         if (_locked) {
@@ -137,9 +151,12 @@ class WarmupReadiness {
         _sumAlt = 0.0f;
         _altCount = 0;
         _count = 0;
+        _maxTimerSec = 0;
+        _splitChecked = false;
         _locked = false;
         _frozen = false;
         _persisted = false;
+        _suppressed = false;
         _hypoxic = false;
         _lockSec = -1;
         _prevAlt = null;
@@ -151,15 +168,14 @@ class WarmupReadiness {
         _zScore = 0.0f;
         _calibrating = false;
         loadBaseline();
-        checkSplitSession(nowEpochSec());
     }
 
+    // Freeze profile once locked so a mid-session profile flip never writes
+    // run metrics into bike keys or vice versa.
     public function setBikeProfile(isBike as Boolean) as Void {
-        if (isBike != _bikeProfile) {
+        if (!_locked && isBike != _bikeProfile) {
             _bikeProfile = isBike;
-            if (!_locked) {
-                loadBaseline();
-            }
+            loadBaseline();
         }
     }
 
@@ -172,6 +188,7 @@ class WarmupReadiness {
         _baseHr = Settings.getRdBaseHr(_bikeProfile);
         _baseVar = Settings.getRdBaseVar(_bikeProfile);
         _baseAlt = Settings.getRdBaseAlt();
+        _altCamp = Settings.getRdAltCamp();
         _baseCount = Settings.getRdCount(_bikeProfile);
         _lastBaseTs = Settings.getRdLastTs();
     }
@@ -194,11 +211,6 @@ class WarmupReadiness {
         return val;
     }
 
-    // Feed one new Alpha1Engine evaluation while the activity timer is running.
-    // For on-foot activities (skipGradeCheck == false), skips evaluations on
-    // steep climbs/descents (|grade| > 6%) when altitude & distance are valid.
-    // Cycling with watts passes skipGradeCheck == true (watts include gravity).
-    // Returns true on the exact evaluation that first locks the verdict.
     public function onEval(timerSec as Number, nowSec as Number,
                            alpha1 as Float, artPct as Float,
                            transitional as Boolean, hr as Number) as Boolean {
@@ -211,22 +223,28 @@ class WarmupReadiness {
                                       transitional as Boolean, hr as Number,
                                       altM as Float?, distM as Float,
                                       skipGradeCheck as Boolean) as Boolean {
+        if (timerSec > _maxTimerSec) {
+            _maxTimerSec = timerSec;
+        }
         var steep = false;
         if (!skipGradeCheck && altM != null && distM >= 0.0f) {
             var pa = _prevAlt;
-            if (pa != null && _prevDist >= 0.0f) {
+            if (pa == null || _prevDist < 0.0f) {
+                _prevAlt = altM;
+                _prevDist = distM;
+            } else {
                 var dd = distM - _prevDist;
                 if (dd >= MIN_GRADE_DIST_M) {
                     var grade = (altM - pa).abs() / dd;
                     if (grade > MAX_RUN_GRADE) {
                         steep = true;
                     }
+                    _prevAlt = altM;
+                    _prevDist = distM;
                 }
             }
-            _prevAlt = altM;
-            _prevDist = distM;
         }
-        if (_mode == ReadinessMode.OFF || _frozen || _suppressed || steep) {
+        if (_mode == ReadinessMode.OFF || _frozen || steep) {
             return false;
         }
         if (timerSec > WIN_END_S) {
@@ -234,7 +252,13 @@ class WarmupReadiness {
             commitBaseline();
             return false;
         }
-        if (timerSec < WIN_START_S || transitional || artPct >= MAX_ART_PCT) {
+        if (timerSec < WIN_START_S) {
+            return false;
+        }
+        if (!_splitChecked) {
+            checkSplitSession(nowEpochSec());
+        }
+        if (_suppressed || transitional || artPct >= MAX_ART_PCT) {
             return false;
         }
         if (alpha1 < 0.20f || alpha1 > 1.80f || hr < MIN_HR || hr > _hrCap) {
@@ -245,7 +269,6 @@ class WarmupReadiness {
         _sumHr += hr.toFloat();
         _count += 1;
         // Skip altitude accumulation on indoor sessions (no distance progress)
-        // so trainer/virtual altitudes never pollute home altitude or trigger hypoxia.
         if (altM != null && distM > 0.0f && altM >= -450.0f && altM <= 6500.0f) {
             _sumAlt += altM;
             _altCount += 1;
@@ -264,21 +287,27 @@ class WarmupReadiness {
         _warmupHr = _sumHr / _count.toFloat();
         if (_altCount > 0) {
             _warmupAlt = _sumAlt / _altCount.toFloat();
-            _hypoxic = (_warmupAlt >= ALT_HYPOXIC_M
+            var acuteAlt = (_warmupAlt >= ALT_HYPOXIC_M
                 && _baseAlt > -500.0f
                 && (_warmupAlt - _baseAlt) >= ALT_DELTA_M);
+            _hypoxic = acuteAlt && (_altCamp < ALT_CAMP_ACCLIM);
         }
         recomputeScore();
         return firstLock;
     }
 
+    private function useLabBaseline() as Boolean {
+        return _mode == ReadinessMode.LAB
+            && _labBaseA1 >= 0.30f && _labBaseHr >= 90;
+    }
+
     private function recomputeScore() as Void {
-        var useLab = (_mode == ReadinessMode.LAB
-                      && _labBaseA1 >= 0.30f && _labBaseHr >= 90);
-        if (useLab) {
+        if (useLabBaseline()) {
             _calibrating = false;
+            var labSd = (_labBaseSd >= 0.03f && _labBaseSd <= 0.30f)
+                ? _labBaseSd : DEFAULT_LAB_SD;
             var adj = _warmupA1 - HR_SLOPE * (_warmupHr - _labBaseHr.toFloat());
-            _zScore = (adj - _labBaseA1) / 0.08f;
+            _zScore = (adj - _labBaseA1) / labSd;
             _score = zToScore(_zScore);
             return;
         }
@@ -298,6 +327,14 @@ class WarmupReadiness {
         _score = zToScore(_zScore);
     }
 
+    // Called from onTimerReset(): only commits short saved warm-ups (>= 7 min)
+    // so brief strap checks or discarded false starts never pollute Storage.
+    public function commitOnFinish() as Void {
+        if (_locked && _maxTimerSec >= MIN_FINISH_COMMIT_S) {
+            commitBaseline();
+        }
+    }
+
     // Persist on-device EWMA baseline (and split-session timestamp) once/session.
     public function commitBaseline() as Void {
         if (_persisted || !_locked || _suppressed || _mode == ReadinessMode.OFF) {
@@ -305,9 +342,10 @@ class WarmupReadiness {
         }
         _persisted = true;
         var ts = nowEpochSec();
-        // Do not pollute sea-level baseline during acute hypoxic altitude trips;
-        // still persist lastTs so split-session protection holds at altitude.
-        if (_mode == ReadinessMode.AUTO && !_hypoxic) {
+        if (_hypoxic) {
+            _altCamp += 1;
+        } else if (!useLabBaseline()) {
+            _altCamp = 0;
             if (_baseCount <= 0 || _baseA1 <= 0.0f) {
                 _baseA1 = _warmupA1;
                 _baseHr = _warmupHr;
@@ -340,7 +378,7 @@ class WarmupReadiness {
         }
         _lastBaseTs = ts;
         Settings.setRdBaseline(_bikeProfile, _baseA1, _baseHr, _baseVar,
-                               _baseCount, ts, _baseAlt);
+                               _baseCount, ts, _baseAlt, _altCamp);
     }
 
     public function isLocked() as Boolean {
@@ -376,7 +414,6 @@ class WarmupReadiness {
         return _zScore;
     }
 
-    // Short human label for row2 / Edge card, e.g. "RDY 88" or "RDY CAL".
     public function formatBadge(prefix as String, calLabel as String) as String {
         if (!_locked || _suppressed) {
             return "";
@@ -387,7 +424,6 @@ class WarmupReadiness {
         return prefix + " " + (_score + 0.5f).toNumber().toString();
     }
 
-    // Color code matching Layouts: 1=green (prime/ready), 4=amber (caution), 5=red (recover), 3=grey (cal)
     public function colorCode() as Number {
         if (!_locked || _calibrating || _score < 0.0f) {
             return 3;
@@ -418,7 +454,6 @@ class WarmupReadiness {
         return 4;
     }
 
-    // High-contrast Graphics color for the native DataFieldAlert notification.
     public function accentColor() as Number {
         var tier = tierCode();
         if (tier == 1) {
