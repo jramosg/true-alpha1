@@ -878,6 +878,9 @@ class Alpha1Field extends WatchUi.DataField {
                 + _readiness.getWarmupA1().format("%.2f") + " · "
                 + (_readiness.getWarmupHr() + 0.5f).toNumber() + " "
                 + st.sUnitBpm;
+            if (_readiness.isHypoxic() && _readiness.getWarmupAlt() > -500.0f) {
+                detail += " · " + (_readiness.getWarmupAlt() + 0.5f).toNumber() + "m";
+            }
             showAlert(new ReadinessAlert(
                 st.sRdyTitle, valText, tierText, detail,
                 _readiness.accentColor()));

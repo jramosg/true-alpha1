@@ -32,6 +32,10 @@ class WarmupReadiness {
     // Max slope for on-foot warm-up evaluations (6% = 0.06 rise/run).
     private const MAX_RUN_GRADE = 0.06f;
     private const MIN_GRADE_DIST_M = 15.0f;
+    // Acute altitude hypoxia guard: >= 1600 m and >= +600 m above home baseline.
+    private const ALT_HYPOXIC_M = 1600.0f;
+    private const ALT_DELTA_M = 600.0f;
+    private const ALT_UNSET = -9999.0f;
 
     private var _mode as Number = ReadinessMode.AUTO;
     private var _labBaseA1 as Float = 0.0f;
@@ -42,17 +46,21 @@ class WarmupReadiness {
     private var _baseA1 as Float = 0.0f;
     private var _baseHr as Float = 0.0f;
     private var _baseVar as Float = 0.0025f;
+    private var _baseAlt as Float = ALT_UNSET;
     private var _baseCount as Number = 0;
     private var _lastBaseTs as Number = 0;
 
     // Current session warm-up accumulators
     private var _sumA1 as Float = 0.0f;
     private var _sumHr as Float = 0.0f;
+    private var _sumAlt as Float = 0.0f;
+    private var _altCount as Number = 0;
     private var _count as Number = 0;
     private var _locked as Boolean = false;
     private var _frozen as Boolean = false;
     private var _persisted as Boolean = false;
     private var _suppressed as Boolean = false;
+    private var _hypoxic as Boolean = false;
     private var _lockSec as Number = -1;
     // Previous evaluation altitude / distance for on-foot slope gating
     private var _prevAlt as Float? = null;
@@ -61,6 +69,7 @@ class WarmupReadiness {
     // Outputs
     private var _warmupA1 as Float = Limits.FIT_NONE;
     private var _warmupHr as Float = 0.0f;
+    private var _warmupAlt as Float = ALT_UNSET;
     private var _score as Float = Limits.FIT_NONE;
     private var _zScore as Float = 0.0f;
     private var _calibrating as Boolean = false;
@@ -93,8 +102,21 @@ class WarmupReadiness {
         checkSplitSession(nowTs);
     }
 
+    // Test hook to set home altitude baseline without touching Storage.
+    public function setBaseAltForTest(baseAlt as Float) as Void {
+        _baseAlt = baseAlt;
+    }
+
     public function isSuppressed() as Boolean {
         return _suppressed;
+    }
+
+    public function isHypoxic() as Boolean {
+        return _hypoxic;
+    }
+
+    public function getWarmupAlt() as Float {
+        return _warmupAlt;
     }
 
     public function configure(cfg as SettingsData) as Void {
@@ -111,15 +133,19 @@ class WarmupReadiness {
     public function reset() as Void {
         _sumA1 = 0.0f;
         _sumHr = 0.0f;
+        _sumAlt = 0.0f;
+        _altCount = 0;
         _count = 0;
         _locked = false;
         _frozen = false;
         _persisted = false;
+        _hypoxic = false;
         _lockSec = -1;
         _prevAlt = null;
         _prevDist = -1.0f;
         _warmupA1 = Limits.FIT_NONE;
         _warmupHr = 0.0f;
+        _warmupAlt = ALT_UNSET;
         _score = Limits.FIT_NONE;
         _zScore = 0.0f;
         _calibrating = false;
@@ -131,6 +157,7 @@ class WarmupReadiness {
         _baseA1 = Settings.getRdBaseA1();
         _baseHr = Settings.getRdBaseHr();
         _baseVar = Settings.getRdBaseVar();
+        _baseAlt = Settings.getRdBaseAlt();
         _baseCount = Settings.getRdCount();
         _lastBaseTs = Settings.getRdLastTs();
     }
@@ -203,6 +230,10 @@ class WarmupReadiness {
         _sumA1 += alpha1;
         _sumHr += hr.toFloat();
         _count += 1;
+        if (altM != null && altM >= -450.0f && altM <= 6500.0f) {
+            _sumAlt += altM;
+            _altCount += 1;
+        }
 
         if (_count < MIN_EVALS) {
             return false;
@@ -215,6 +246,12 @@ class WarmupReadiness {
         }
         _warmupA1 = _sumA1 / _count.toFloat();
         _warmupHr = _sumHr / _count.toFloat();
+        if (_altCount > 0) {
+            _warmupAlt = _sumAlt / _altCount.toFloat();
+            _hypoxic = (_warmupAlt >= ALT_HYPOXIC_M
+                && _baseAlt > -500.0f
+                && (_warmupAlt - _baseAlt) >= ALT_DELTA_M);
+        }
         recomputeScore();
         return firstLock;
     }
@@ -252,11 +289,16 @@ class WarmupReadiness {
         }
         _persisted = true;
         var ts = nowEpochSec();
-        if (_mode == ReadinessMode.AUTO) {
+        // Do not pollute sea-level baseline during acute hypoxic altitude trips;
+        // still persist lastTs so split-session protection holds at altitude.
+        if (_mode == ReadinessMode.AUTO && !_hypoxic) {
             if (_baseCount <= 0 || _baseA1 <= 0.0f) {
                 _baseA1 = _warmupA1;
                 _baseHr = _warmupHr;
                 _baseVar = SD_FLOOR * SD_FLOOR;
+                if (_altCount > 0) {
+                    _baseAlt = _warmupAlt;
+                }
                 _baseCount = 1;
             } else {
                 var adj = _warmupA1 - HR_SLOPE * (_warmupHr - _baseHr);
@@ -272,11 +314,17 @@ class WarmupReadiness {
                 if (_baseVar > 0.09f) {
                     _baseVar = 0.09f;
                 }
+                if (_altCount > 0) {
+                    _baseAlt = (_baseAlt > -500.0f)
+                        ? (_baseAlt + a * (_warmupAlt - _baseAlt))
+                        : _warmupAlt;
+                }
                 _baseCount += 1;
             }
         }
         _lastBaseTs = ts;
-        Settings.setRdBaseline(_baseA1, _baseHr, _baseVar, _baseCount, ts);
+        Settings.setRdBaseline(_baseA1, _baseHr, _baseVar, _baseCount, ts,
+                               _baseAlt);
     }
 
     public function isLocked() as Boolean {

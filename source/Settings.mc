@@ -99,6 +99,7 @@ module Settings {
     const KEY_RD_BASE_A1 = "rdBaseA1";
     const KEY_RD_BASE_HR = "rdBaseHr";
     const KEY_RD_BASE_VAR = "rdBaseVar";
+    const KEY_RD_BASE_ALT = "rdBaseAlt";
     const KEY_RD_COUNT = "rdCount";
     const KEY_RD_LAST_TS = "rdLastTs";
 
@@ -267,14 +268,28 @@ module Settings {
         return 0;
     }
 
+    function getRdBaseAlt() as Float {
+        try {
+            var v = Storage.getValue(KEY_RD_BASE_ALT);
+            if (v instanceof Float || v instanceof Number || v instanceof Double) {
+                return v.toFloat();
+            }
+        } catch (ex) {
+        }
+        return -9999.0f;
+    }
+
     function setRdBaseline(baseA1 as Float, baseHr as Float,
                            baseVar as Float, count as Number,
-                           lastTs as Number) as Void {
+                           lastTs as Number, baseAlt as Float) as Void {
         try {
             Storage.setValue(KEY_RD_BASE_A1, baseA1);
             Storage.setValue(KEY_RD_BASE_HR, baseHr);
             Storage.setValue(KEY_RD_BASE_VAR, baseVar);
             Storage.setValue(KEY_RD_COUNT, count);
+            if (baseAlt > -500.0f) {
+                Storage.setValue(KEY_RD_BASE_ALT, baseAlt);
+            }
             if (lastTs > 0) {
                 Storage.setValue(KEY_RD_LAST_TS, lastTs);
             }

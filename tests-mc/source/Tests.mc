@@ -1584,5 +1584,24 @@ function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
         r3.onEvalWithTerrain(240 + k * 10, 240 + k * 10, 0.80f, 0.5f, false, 135, alt, d, false);
     }
     t.num("steep run climb skipped", r3.isLocked() ? 1 : 0, 0);
+
+    // Acute hypoxic altitude (>= 1600 m and >= +600 m above home) vs acclimatized resident
+    var r4 = new WarmupReadiness();
+    r4.configure(cfg);
+    r4.setLastBaseTsForTest(0, 1000000);
+    r4.setBaseAltForTest(100.0f);
+    for (var m = 0; m < 6; m += 1) {
+        r4.onEvalWithTerrain(240 + m * 10, 240 + m * 10, 0.90f, 0.5f, false, 135, 2150.0f, (m * 40).toFloat(), true);
+    }
+    t.num("acute hypoxia detected", r4.isHypoxic() ? 1 : 0, 1);
+
+    var r5 = new WarmupReadiness();
+    r5.configure(cfg);
+    r5.setLastBaseTsForTest(0, 1000000);
+    r5.setBaseAltForTest(1800.0f);
+    for (var n = 0; n < 6; n += 1) {
+        r5.onEvalWithTerrain(240 + n * 10, 240 + n * 10, 0.98f, 0.5f, false, 135, 2150.0f, (n * 40).toFloat(), true);
+    }
+    t.num("acclimatized resident not hypoxic", r5.isHypoxic() ? 1 : 0, 0);
     return t.report("warmup_readiness_parity", logger);
 }
