@@ -1612,9 +1612,14 @@ function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
     }
     t.num("acute hypoxia detected", r4.isHypoxic() ? 1 : 0, 1);
 
-    // M3: after 12 altitude camp sessions, hypoxia clears for acclimatized athlete
+    // M3: after 12 altitude camp sessions, hypoxia clears AND stays clear on
+    // consecutive altitude sessions (does not reset _altCamp back to 0).
     var rCamp = new WarmupReadiness();
-    rCamp.configure(cfg);
+    rCamp.setSkipStorageForTest(true);
+    var cfgAuto = new SettingsData();
+    cfgAuto.readinessMode = ReadinessMode.AUTO;
+    cfgAuto.hrVt1Cap = 155;
+    rCamp.configure(cfgAuto);
     rCamp.setLastBaseTsForTest(0, 1000000);
     rCamp.setBaseAltForTest(100.0f);
     rCamp.setAltCampForTest(12);
@@ -1622,6 +1627,57 @@ function t_warmup_readiness_parity(logger as Test.Logger) as Boolean {
         rCamp.onEvalWithTerrain(240 + mc * 10, 240 + mc * 10, 0.94f, 0.5f, false, 135, 2150.0f, ((mc + 1) * 40).toFloat(), true);
     }
     t.num("12-day camp acclimatized", rCamp.isHypoxic() ? 1 : 0, 0);
+    rCamp.commitBaseline();
+    t.num("camp counter preserved at altitude", rCamp.getAltCampForTest(), 12);
+    t.num("camp session learned baseline", rCamp.getBaseCount(), 1);
+    t.near("camp baseA1 learned", rCamp.getBaseA1ForTest(), 0.94f, 0.001f);
+
+    // Consecutive 13th altitude session after reset stays non-hypoxic
+    rCamp.reset();
+    rCamp.setLastBaseTsForTest(0, 1086400);
+    for (var mc2 = 0; mc2 < 6; mc2 += 1) {
+        rCamp.onEvalWithTerrain(240 + mc2 * 10, 240 + mc2 * 10, 0.96f, 0.5f, false, 135, 2150.0f, ((mc2 + 1) * 40).toFloat(), true);
+    }
+    t.num("13th altitude session still acclimatized", rCamp.isHypoxic() ? 1 : 0, 0);
+    rCamp.commitBaseline();
+    t.num("13th session increments baseCount", rCamp.getBaseCount(), 2);
+    t.near("EWMA baseA1 after 2nd session", rCamp.getBaseA1ForTest(), 0.95f, 0.002f);
+
+    // Return to sea level resets camp counter
+    rCamp.reset();
+    rCamp.setLastBaseTsForTest(0, 1172800);
+    for (var ms = 0; ms < 6; ms += 1) {
+        rCamp.onEvalWithTerrain(240 + ms * 10, 240 + ms * 10, 1.00f, 0.5f, false, 135, 100.0f, ((ms + 1) * 40).toFloat(), true);
+    }
+    rCamp.commitBaseline();
+    t.num("sea level resets camp counter", rCamp.getAltCampForTest(), 0);
+
+    // H2 + M2: commitOnFinish ignores short <420s sessions, commits >=420s;
+    // LAB mode with 0.0 baseline falls back to learning on-device baseline.
+    var rFin = new WarmupReadiness();
+    rFin.setSkipStorageForTest(true);
+    var cfgLabZero = new SettingsData();
+    cfgLabZero.readinessMode = ReadinessMode.LAB;
+    cfgLabZero.warmupBaseA1 = 0.0f;
+    cfgLabZero.warmupBaseHr = 0;
+    cfgLabZero.hrVt1Cap = 155;
+    rFin.configure(cfgLabZero);
+    rFin.setLastBaseTsForTest(0, 1000000);
+    for (var mf = 0; mf < 6; mf += 1) {
+        rFin.onEval(240 + mf * 10, 240 + mf * 10, 0.98f, 0.5f, false, 135);
+    }
+    rFin.commitOnFinish(); // maxTimerSec == 290 < 420 -> must NOT commit
+    t.num("short session not committed", rFin.getBaseCount(), 0);
+    rFin.onEval(450, 450, 0.98f, 0.5f, false, 135);
+    rFin.commitOnFinish(); // maxTimerSec == 450 >= 420 -> commits
+    t.num("7.5min LAB-zero session commits", rFin.getBaseCount(), 1);
+
+    // L2 recovery: after slow steep climb, flat terrain resumes & locks
+    for (var fl = 0; fl < 8; fl += 1) {
+        var df = 96.0f + ((fl + 1) * 25).toFloat();
+        r3.onEvalWithTerrain(360 + fl * 10, 360 + fl * 10, 0.96f, 0.5f, false, 135, 9.6f, df, false);
+    }
+    t.num("recovers and locks on flat", r3.isLocked() ? 1 : 0, 1);
 
     var r5 = new WarmupReadiness();
     r5.configure(cfg);

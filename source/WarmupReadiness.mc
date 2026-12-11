@@ -68,11 +68,15 @@ class WarmupReadiness {
     private var _frozen as Boolean = false;
     private var _persisted as Boolean = false;
     private var _suppressed as Boolean = false;
+    private var _acuteAlt as Boolean = false;
     private var _hypoxic as Boolean = false;
+    private var _steepRun as Boolean = false;
     private var _lockSec as Number = -1;
     // Reference point for cumulative-distance on-foot slope gating
     private var _prevAlt as Float? = null;
     private var _prevDist as Float = -1.0f;
+    (:debug)
+    private var _skipStorage as Boolean = false;
 
     // Outputs
     private var _warmupA1 as Float = Limits.FIT_NONE;
@@ -121,6 +125,21 @@ class WarmupReadiness {
         _altCamp = campDays;
     }
 
+    (:debug)
+    public function setSkipStorageForTest(skip as Boolean) as Void {
+        _skipStorage = skip;
+    }
+
+    (:debug)
+    public function getAltCampForTest() as Number {
+        return _altCamp;
+    }
+
+    (:debug)
+    public function getBaseA1ForTest() as Float {
+        return _baseA1;
+    }
+
     public function isSuppressed() as Boolean {
         return _suppressed;
     }
@@ -157,7 +176,9 @@ class WarmupReadiness {
         _frozen = false;
         _persisted = false;
         _suppressed = false;
+        _acuteAlt = false;
         _hypoxic = false;
+        _steepRun = false;
         _lockSec = -1;
         _prevAlt = null;
         _prevDist = -1.0f;
@@ -183,17 +204,46 @@ class WarmupReadiness {
         return _bikeProfile;
     }
 
-    public function loadBaseline() as Void {
-        _baseA1 = Settings.getRdBaseA1(_bikeProfile);
-        _baseHr = Settings.getRdBaseHr(_bikeProfile);
-        _baseVar = Settings.getRdBaseVar(_bikeProfile);
-        _baseAlt = Settings.getRdBaseAlt();
-        _altCamp = Settings.getRdAltCamp();
-        _baseCount = Settings.getRdCount(_bikeProfile);
-        _lastBaseTs = Settings.getRdLastTs();
+    (:debug)
+    private function isStorageSkipped() as Boolean {
+        return _skipStorage;
     }
 
-    // Exact shared asymmetric mapping with Python readiness.submax_z_to_score().
+    (:release)
+    private function isStorageSkipped() as Boolean {
+        return false;
+    }
+
+    public function loadBaseline() as Void {
+        if (isStorageSkipped()) {
+            return;
+        }
+        var p = Settings.getRdProfile(_bikeProfile);
+        if (p != null) {
+            _baseA1 = Settings.toFloatVal(p[0], 0.0f);
+            _baseHr = Settings.toFloatVal(p[1], 0.0f);
+            var v = Settings.toFloatVal(p[2], 0.0025f);
+            _baseVar = (v > 0.0f) ? v : 0.0025f;
+            _baseCount = Settings.toNumVal(p[3], 0);
+        } else {
+            _baseA1 = 0.0f;
+            _baseHr = 0.0f;
+            _baseVar = 0.0025f;
+            _baseCount = 0;
+        }
+        var m = Settings.getRdMeta();
+        if (m != null) {
+            _lastBaseTs = Settings.toNumVal(m[0], 0);
+            _baseAlt = Settings.toFloatVal(m[1], ALT_UNSET);
+            _altCamp = Settings.toNumVal(m[2], 0);
+        } else {
+            _lastBaseTs = 0;
+            _baseAlt = ALT_UNSET;
+            _altCamp = 0;
+        }
+    }
+
+    // Shared asymmetric mapping with Python readiness.submax_z_to_score().
     public static function zToScore(z as Float) as Float {
         var val = 78.0f;
         if (z >= 0.0f) {
@@ -226,8 +276,9 @@ class WarmupReadiness {
         if (timerSec > _maxTimerSec) {
             _maxTimerSec = timerSec;
         }
-        var steep = false;
-        if (!skipGradeCheck && altM != null && distM >= 0.0f) {
+        if (skipGradeCheck) {
+            _steepRun = false;
+        } else if (altM != null && distM >= 0.0f) {
             var pa = _prevAlt;
             if (pa == null || _prevDist < 0.0f) {
                 _prevAlt = altM;
@@ -236,15 +287,13 @@ class WarmupReadiness {
                 var dd = distM - _prevDist;
                 if (dd >= MIN_GRADE_DIST_M) {
                     var grade = (altM - pa).abs() / dd;
-                    if (grade > MAX_RUN_GRADE) {
-                        steep = true;
-                    }
+                    _steepRun = (grade > MAX_RUN_GRADE);
                     _prevAlt = altM;
                     _prevDist = distM;
                 }
             }
         }
-        if (_mode == ReadinessMode.OFF || _frozen || steep) {
+        if (_mode == ReadinessMode.OFF || _frozen || _steepRun) {
             return false;
         }
         if (timerSec > WIN_END_S) {
@@ -269,7 +318,8 @@ class WarmupReadiness {
         _sumHr += hr.toFloat();
         _count += 1;
         // Skip altitude accumulation on indoor sessions (no distance progress)
-        if (altM != null && distM > 0.0f && altM >= -450.0f && altM <= 6500.0f) {
+        if (altM != null && distM > 0.0f
+                && altM >= -450.0f && altM <= 6500.0f) {
             _sumAlt += altM;
             _altCount += 1;
         }
@@ -287,10 +337,10 @@ class WarmupReadiness {
         _warmupHr = _sumHr / _count.toFloat();
         if (_altCount > 0) {
             _warmupAlt = _sumAlt / _altCount.toFloat();
-            var acuteAlt = (_warmupAlt >= ALT_HYPOXIC_M
+            _acuteAlt = (_warmupAlt >= ALT_HYPOXIC_M
                 && _baseAlt > -500.0f
                 && (_warmupAlt - _baseAlt) >= ALT_DELTA_M);
-            _hypoxic = acuteAlt && (_altCamp < ALT_CAMP_ACCLIM);
+            _hypoxic = _acuteAlt && (_altCamp < ALT_CAMP_ACCLIM);
         }
         recomputeScore();
         return firstLock;
@@ -335,50 +385,62 @@ class WarmupReadiness {
         }
     }
 
-    // Persist on-device EWMA baseline (and split-session timestamp) once/session.
+    // Persist on-device EWMA baseline and split-session timestamp once.
     public function commitBaseline() as Void {
-        if (_persisted || !_locked || _suppressed || _mode == ReadinessMode.OFF) {
+        if (_persisted || !_locked || _suppressed
+                || _mode == ReadinessMode.OFF) {
             return;
         }
         _persisted = true;
         var ts = nowEpochSec();
         if (_hypoxic) {
             _altCamp += 1;
-        } else if (!useLabBaseline()) {
-            _altCamp = 0;
-            if (_baseCount <= 0 || _baseA1 <= 0.0f) {
-                _baseA1 = _warmupA1;
-                _baseHr = _warmupHr;
-                _baseVar = SD_FLOOR * SD_FLOOR;
-                if (_altCount > 0) {
-                    _baseAlt = _warmupAlt;
+        } else {
+            if (_acuteAlt) {
+                if (_altCamp < ALT_CAMP_ACCLIM) {
+                    _altCamp = ALT_CAMP_ACCLIM;
                 }
-                _baseCount = 1;
             } else {
-                var adj = _warmupA1 - HR_SLOPE * (_warmupHr - _baseHr);
-                var diff = adj - _baseA1;
-                var a = (_baseCount < 5)
-                    ? (1.0f / (_baseCount + 1).toFloat()) : EWMA_ALPHA;
-                _baseA1 = _baseA1 + a * diff;
-                _baseHr = _baseHr + a * (_warmupHr - _baseHr);
-                _baseVar = (1.0f - a) * _baseVar + a * (diff * diff);
-                if (_baseVar < SD_FLOOR * SD_FLOOR) {
+                _altCamp = 0;
+            }
+            if (!useLabBaseline()) {
+                if (_baseCount <= 0 || _baseA1 <= 0.0f) {
+                    _baseA1 = _warmupA1;
+                    _baseHr = _warmupHr;
                     _baseVar = SD_FLOOR * SD_FLOOR;
+                    if (_altCount > 0) {
+                        _baseAlt = _warmupAlt;
+                    }
+                    _baseCount = 1;
+                } else {
+                    var adj = _warmupA1
+                        - HR_SLOPE * (_warmupHr - _baseHr);
+                    var diff = adj - _baseA1;
+                    var a = (_baseCount < 5)
+                        ? (1.0f / (_baseCount + 1).toFloat()) : EWMA_ALPHA;
+                    _baseA1 = _baseA1 + a * diff;
+                    _baseHr = _baseHr + a * (_warmupHr - _baseHr);
+                    _baseVar = (1.0f - a) * _baseVar + a * (diff * diff);
+                    if (_baseVar < SD_FLOOR * SD_FLOOR) {
+                        _baseVar = SD_FLOOR * SD_FLOOR;
+                    }
+                    if (_baseVar > 0.09f) {
+                        _baseVar = 0.09f;
+                    }
+                    if (_altCount > 0) {
+                        _baseAlt = (_baseAlt > -500.0f)
+                            ? (_baseAlt + a * (_warmupAlt - _baseAlt))
+                            : _warmupAlt;
+                    }
+                    _baseCount += 1;
                 }
-                if (_baseVar > 0.09f) {
-                    _baseVar = 0.09f;
-                }
-                if (_altCount > 0) {
-                    _baseAlt = (_baseAlt > -500.0f)
-                        ? (_baseAlt + a * (_warmupAlt - _baseAlt))
-                        : _warmupAlt;
-                }
-                _baseCount += 1;
             }
         }
         _lastBaseTs = ts;
-        Settings.setRdBaseline(_bikeProfile, _baseA1, _baseHr, _baseVar,
-                               _baseCount, ts, _baseAlt, _altCamp);
+        if (!isStorageSkipped()) {
+            Settings.setRdBaseline(_bikeProfile, _baseA1, _baseHr, _baseVar,
+                                   _baseCount, ts, _baseAlt, _altCamp);
+        }
     }
 
     public function isLocked() as Boolean {
@@ -414,7 +476,8 @@ class WarmupReadiness {
         return _zScore;
     }
 
-    public function formatBadge(prefix as String, calLabel as String) as String {
+    public function formatBadge(prefix as String,
+                                calLabel as String) as String {
         if (!_locked || _suppressed) {
             return "";
         }

@@ -225,6 +225,14 @@ module Settings {
         return fallback;
     }
 
+    function toFloatVal(v as Object?, fallback as Float) as Float {
+        return _toFloat(v, fallback);
+    }
+
+    function toNumVal(v as Object?, fallback as Number) as Number {
+        return _toNum(v, fallback);
+    }
+
     // Atomic per-sport baseline snapshot: [baseA1, baseHr, baseVar, count].
     function getRdProfile(bike as Boolean) as Array<Object>? {
         try {
@@ -249,52 +257,16 @@ module Settings {
         return null;
     }
 
-    function getRdBaseA1(bike as Boolean) as Float {
-        var p = getRdProfile(bike);
-        return (p != null) ? _toFloat(p[0], 0.0f) : 0.0f;
-    }
-
-    function getRdBaseHr(bike as Boolean) as Float {
-        var p = getRdProfile(bike);
-        return (p != null) ? _toFloat(p[1], 0.0f) : 0.0f;
-    }
-
-    function getRdBaseVar(bike as Boolean) as Float {
-        var p = getRdProfile(bike);
-        var f = (p != null) ? _toFloat(p[2], 0.0025f) : 0.0025f;
-        return (f > 0.0f) ? f : 0.0025f;
-    }
-
-    function getRdCount(bike as Boolean) as Number {
-        var p = getRdProfile(bike);
-        return (p != null) ? _toNum(p[3], 0) : 0;
-    }
-
-    function getRdLastTs() as Number {
-        var m = getRdMeta();
-        return (m != null) ? _toNum(m[0], 0) : 0;
-    }
-
-    function getRdBaseAlt() as Float {
-        var m = getRdMeta();
-        return (m != null) ? _toFloat(m[1], -9999.0f) : -9999.0f;
-    }
-
-    function getRdAltCamp() as Number {
-        var m = getRdMeta();
-        return (m != null) ? _toNum(m[2], 0) : 0;
-    }
-
     function setRdBaseline(bike as Boolean, baseA1 as Float, baseHr as Float,
                            baseVar as Float, count as Number, lastTs as Number,
                            baseAlt as Float, altCamp as Number) as Void {
         try {
-            Storage.setValue(
-                bike ? KEY_RD_BIKE : KEY_RD_RUN,
-                [baseA1, baseHr, baseVar, count] as Array<Application.Storage.ValueType>);
-            Storage.setValue(
-                KEY_RD_META,
-                [lastTs, baseAlt, altCamp] as Array<Application.Storage.ValueType>);
+            var prof = [baseA1, baseHr, baseVar, count]
+                as Array<Application.Storage.ValueType>;
+            var meta = [lastTs, baseAlt, altCamp]
+                as Array<Application.Storage.ValueType>;
+            Storage.setValue(bike ? KEY_RD_BIKE : KEY_RD_RUN, prof);
+            Storage.setValue(KEY_RD_META, meta);
         } catch (ex) {
         }
     }
