@@ -24,8 +24,8 @@ BG = (14, 17, 22)
 LIMIT = 150 * 1024
 
 SHOTS = [
-    ("screen_6_edge_bike_aerobic.jpg", "edge540-1_Field-bike.png",
-     "Edge 540: α1, 3 s power, lap power, lap α1, 3 min α1"),
+    ("screen_6_edge_bike_aerobic.jpg", "edge840-1_Field-bike.png",
+     "Edge 840: 8-field cockpit (α1, W 3s, HR, Lap W, RPM)"),
     ("screen_7_edge_bike_threshold.jpg", "edge540-1_Field-bike-ana.png",
      "α1 below 0.50 turns red (ANA zone)"),
     ("screen_8_edge_bike_quality_gate.jpg", "edge540-1_Field-bike-artifacts.png",

@@ -11,6 +11,8 @@ operation alongside native BLE Edge pairing).
 
 ## What it shows
 
+![Edge 840 1-Field bike cockpit](img/edge840-L-bike.png)
+
 With *Next to alpha1* on `Auto`, a cycling or e-bike activity profile replaces
 running pace with the cycling cockpit:
 
