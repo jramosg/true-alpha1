@@ -1,0 +1,23 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Device or watch model, firmware or app version, OS, browser.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: >
+        Do not paste health data, tokens or API keys. Remove anything personal
+        from logs and screenshots first.
