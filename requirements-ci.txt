@@ -1,0 +1,4 @@
+# Test dependencies for CI (.github/workflows/ci.yml). Pinned so a run is
+# reproducible; Dependabot (pip) proposes updates.
+numpy==2.5.5
+scipy==1.18.1

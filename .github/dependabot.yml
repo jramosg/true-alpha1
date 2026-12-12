@@ -1,0 +1,38 @@
+version: 2
+
+# New releases wait 7 days before Dependabot proposes them, which gives the
+# ecosystem time to pull a compromised or broken release. Security updates are
+# not delayed. Only patch updates are merged automatically (see
+# workflows/dependabot-auto-merge.yml).
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Europe/Madrid
+    cooldown:
+      default-days: 7
+    labels: [dependencies]
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Europe/Madrid
+    cooldown:
+      default-days: 7
+    labels: [dependencies]
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      python-test-deps:
+        patterns: ['*']

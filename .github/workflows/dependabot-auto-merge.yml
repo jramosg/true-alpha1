@@ -1,0 +1,68 @@
+name: Dependabot auto-merge
+
+# Merges Dependabot patch updates once every check on the PR has passed.
+# GitHub's own auto-merge needs branch protection with required checks, which
+# these repositories do not use (the owner pushes to main directly), so wait
+# for the check workflows to finish and merge from here instead.
+#
+# workflow_run is a "dangerous" trigger because it runs with a write token on
+# the default branch. It is safe here: the job never checks out or executes PR
+# code, and only acts on same-repository branches opened by Dependabot.
+on: # zizmor: ignore[dangerous-triggers]
+  workflow_run:
+    workflows: [CI, Security]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    name: Merge patch updates after checks pass
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    steps:
+      - name: Merge if every bumped dependency is a patch update
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -eu
+          pr=$(gh pr list -R "$REPO" --head "$HEAD_BRANCH" --state open \
+                 --json number,headRefOid \
+                 -q ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number")
+          if [ -z "$pr" ]; then
+            echo "No open PR at the checked commit; nothing to merge."
+            exit 0
+          fi
+
+          # Dependabot lists each update in the commit message, e.g.
+          # "update-type: version-update:semver-patch".
+          types=$(gh api "repos/$REPO/commits/$HEAD_SHA" --jq .commit.message |
+                    sed -n 's/^ *update-type: *//p' | sort -u)
+          echo "Update types: ${types:-none}"
+          if [ "$types" != 'version-update:semver-patch' ]; then
+            echo "Not patch-only; leaving PR #$pr for review."
+            exit 0
+          fi
+
+          # CI and Security finish at different times: merge only when no
+          # check on the PR is still running or has failed.
+          open=$(gh pr checks "$pr" -R "$REPO" --json bucket \
+                   -q '[.[] | select(.bucket != "pass" and .bucket != "skipping")] | length' || echo 1)
+          if [ "$open" != 0 ]; then
+            echo "$open check(s) pending or failing; the next workflow run retries."
+            exit 0
+          fi
+
+          gh pr merge "$pr" -R "$REPO" --squash --match-head-commit "$HEAD_SHA"

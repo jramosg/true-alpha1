@@ -118,7 +118,7 @@ APPLE
     raw="$(mktemp -d)/raw.png"
     # The first save dialog of a fresh simulator often misses its keystrokes;
     # a retry works.
-    for attempt in 1 2 3; do
+    for _ in 1 2 3; do
         capture "$raw"
         [[ -f "$raw" ]] && break
         sleep 2
@@ -129,6 +129,8 @@ APPLE
         mkdir -p "$RAW_OUT"
         cp "$raw" "$RAW_OUT/$DEVICE-$(echo "$LAYOUT" | tr ' ' '_')-$state.png"
     fi
-    python3 scripts/crop_shot.py "$raw" "$OUT/$DEVICE-L-$state.png" 300 $([[ $SHAPE == round ]] && echo round)
+    shape_arg=()
+    [[ $SHAPE == round ]] && shape_arg=(round)
+    python3 scripts/crop_shot.py "$raw" "$OUT/$DEVICE-L-$state.png" 300 ${shape_arg[@]+"${shape_arg[@]}"}
     echo "$OUT/$DEVICE-L-$state.png"
 done
