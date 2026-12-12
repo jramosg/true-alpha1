@@ -18,7 +18,11 @@ import os
 
 import numpy as np
 
-TRUEHRV = os.environ.get("TRUEHRV_DIR", "/Users/jon/sandbox/apps/true-hrv")
+# The TrueHRV watch repo, checked out next to this one.
+TRUEHRV = os.environ.get(
+    "TRUEHRV_DIR",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "true-hrv-watch"),
+)
 
 
 def _fitdec():

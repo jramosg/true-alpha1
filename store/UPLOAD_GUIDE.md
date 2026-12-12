@@ -13,7 +13,7 @@ Ready-to-upload package for [Garmin Connect IQ Developer Portal](https://apps.ga
 ## Step 1 — App Package (`.iq`)
 
 Upload the compiled multi-device release package:
-- **File:** [bin/TrueAlpha1.iq](file:///Users/jon/sandbox/apps/true-alpha1/bin/TrueAlpha1.iq) (`5.2 MB`, 93 supported Garmin watches, EN + ES)
+- **File:** [bin/TrueAlpha1.iq](../bin/TrueAlpha1.iq) (`5.2 MB`, 93 supported Garmin watches, EN + ES)
 
 > **Wording note:**
 > Per [README.md](../README.md), the engine is verified in the Connect IQ simulator and on synthetic data, there is one real run on a fenix 7 Pro Solar and one on an Edge 540, and nothing has been compared against ECG or Kubios.
@@ -51,14 +51,14 @@ Every image is opaque `RGB` (no alpha channel) and sized strictly below Garmin's
 
 | Portal Slot | File | Dimensions | Garmin Limit |
 |---|---|---|---|
-| **Cover Image** | [store/cover_500x500.png](file:///Users/jon/sandbox/apps/true-alpha1/store/cover_500x500.png) | `500 × 500 px` (PNG) | `300 KB` |
-| **Hero Image (English)** | [store/hero_en_1440x720.png](file:///Users/jon/sandbox/apps/true-alpha1/store/hero_en_1440x720.png) | `1440 × 720 px` (PNG) | `2 MB` |
-| **Hero Image (Spanish)** | [store/hero_es_1440x720.png](file:///Users/jon/sandbox/apps/true-alpha1/store/hero_es_1440x720.png) | `1440 × 720 px` (PNG) | `2 MB` |
-| **Screen Image 1** (Aerobic + Sparkline) | [store/screen_1_aerobic_live.jpg](file:///Users/jon/sandbox/apps/true-alpha1/store/screen_1_aerobic_live.jpg) | `720 × 720 px` (JPG) | `150 KB` |
-| **Screen Image 2** (VT1 / VT2 Step Tests) | [store/screen_2_thresholds_step_test.jpg](file:///Users/jon/sandbox/apps/true-alpha1/store/screen_2_thresholds_step_test.jpg) | `720 × 720 px` (JPG) | `150 KB` |
-| **Screen Image 3** (Artifact Gate & `~`) | [store/screen_3_honest_quality_gate.jpg](file:///Users/jon/sandbox/apps/true-alpha1/store/screen_3_honest_quality_gate.jpg) | `720 × 720 px` (JPG) | `150 KB` |
-| **Screen Image 4** (3 Adaptive Layouts) | [store/screen_4_adaptive_layouts.jpg](file:///Users/jon/sandbox/apps/true-alpha1/store/screen_4_adaptive_layouts.jpg) | `720 × 720 px` (JPG) | `150 KB` |
-| **Screen Image 5** (FIT Audit & Dual Radio) | [store/screen_5_fit_audit_dual_radio.jpg](file:///Users/jon/sandbox/apps/true-alpha1/store/screen_5_fit_audit_dual_radio.jpg) | `720 × 720 px` (JPG) | `150 KB` |
+| **Cover Image** | [store/cover_500x500.png](cover_500x500.png) | `500 × 500 px` (PNG) | `300 KB` |
+| **Hero Image (English)** | [store/hero_en_1440x720.png](hero_en_1440x720.png) | `1440 × 720 px` (PNG) | `2 MB` |
+| **Hero Image (Spanish)** | [store/hero_es_1440x720.png](hero_es_1440x720.png) | `1440 × 720 px` (PNG) | `2 MB` |
+| **Screen Image 1** (Aerobic + Sparkline) | [store/screen_1_aerobic_live.jpg](screen_1_aerobic_live.jpg) | `720 × 720 px` (JPG) | `150 KB` |
+| **Screen Image 2** (VT1 / VT2 Step Tests) | [store/screen_2_thresholds_step_test.jpg](screen_2_thresholds_step_test.jpg) | `720 × 720 px` (JPG) | `150 KB` |
+| **Screen Image 3** (Artifact Gate & `~`) | [store/screen_3_honest_quality_gate.jpg](screen_3_honest_quality_gate.jpg) | `720 × 720 px` (JPG) | `150 KB` |
+| **Screen Image 4** (3 Adaptive Layouts) | [store/screen_4_adaptive_layouts.jpg](screen_4_adaptive_layouts.jpg) | `720 × 720 px` (JPG) | `150 KB` |
+| **Screen Image 5** (FIT Audit & Dual Radio) | [store/screen_5_fit_audit_dual_radio.jpg](screen_5_fit_audit_dual_radio.jpg) | `720 × 720 px` (JPG) | `150 KB` |
 
 ### Edge (bike) screen images — from version 1.1.0
 
