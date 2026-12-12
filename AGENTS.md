@@ -16,7 +16,7 @@ Follow SemVer (`vMAJOR.MINOR.PATCH`) on `main` for every Connect IQ Store releas
 4. Cut the GitHub release targeting `main`:
    ```bash
    gh release create vX.Y.Z \
-     --repo jramosg/true-alpha1 \
+     --repo jramosg/true-alpha1-watch \
      --target main \
      --title "TrueAlpha1 X.Y.Z — <short summary>" \
      --notes "<concise bulleted changelog>"
